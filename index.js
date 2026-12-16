@@ -2973,12 +2973,12 @@ async function handleSlash(interaction) {
                     .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
                 if (!bundles.length) return reply(`❌ ไม่พบบันเดิลในคอลแลกชั่น “${collection}” (ประกาศรวมใช้เฉพาะบันเดิล)`);
                 try {
-                    await newProductAnnouncer.postCombined(bundles, { collection: bundles[0].collection });
+                    await newProductAnnouncer.openCollectionDraft(bundles, { collection: bundles[0].collection });
                 } catch (e) {
-                    console.error('[announcenew] ประกาศรวมไม่สำเร็จ:', e.message);
-                    return reply(`❌ ประกาศรวมไม่สำเร็จ: ${e.message}`);
+                    console.error('[announcenew] เปิดแผงตัวอย่างคอลแลกชั่นไม่สำเร็จ:', e.message);
+                    return reply(`❌ เปิดแผงตัวอย่างประกาศไม่สำเร็จ: ${e.message}`);
                 }
-                return reply(`✅ ประกาศบันเดิล “${bundles[0].collection}” ${bundles.length} รายการในหน้าเดียว → <#${NEW_PRODUCT_ANNOUNCE_CHANNEL_ID}>`);
+                return reply(`✅ ส่งตัวอย่างประกาศคอลแลกชั่น “${bundles[0].collection}” ${bundles.length} บันเดิล ไปที่ <#${NEW_PRODUCT_PANEL_CHANNEL_ID}> แล้ว — ตรวจ/แก้ไขในแผงก่อนกด 📢 ประกาศ`);
             }
 
             let hits, exact = false;

@@ -10,6 +10,7 @@
 //  items = [{ sku, name, kind, collection, price, priceNitro, image... }]  (หน้าตาเดียวกับ frames.json)
 // ════════════════════════════════════════════════════════════
 const fs = require('fs');
+const { renderCollectionImage } = require('./announceImage');
 const {
     ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, EmbedBuilder,
     ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize,
@@ -34,11 +35,12 @@ function setupNewProductAnnounce(client, opts = {}) {
         shopFile = process.env.SHOP_FILE || './discord_shop.json',   // ไฟล์สินค้าที่ใช้ดึงชื่อของในบันเดิลทุกชิ้น
         onChange = () => {},            // เรียกหลังบันทึกไฟล์ (ใช้ต่อกับระบบสำรองข้อมูล)
         color = 0xFFB6C1,
+        inviteUrl = process.env.NEW_PRODUCT_INVITE_URL || 'https://discord.gg/7d7sN2DVTC',   // ลิงก์เชิญท้ายภาพรวมประกาศคอลแลกชั่น
     } = opts;
 
     // ── state: batches[batchId] = { items: {sku: item}, selected: [sku], ping: bool, channelId, messageId } ──
     //          done = sku ที่เคยเสนอแล้ว (ประกาศ/ข้าม) กันเสนอซ้ำ
-    let state = { batches: {}, done: [] };
+    let state = { batches: {}, done: [], colDrafts: {} };
     try { if (fs.existsSync(file)) state = { ...state, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch (e) { console.error('[ประกาศสินค้า] อ่านไฟล์ไม่ได้:', e.message); }
     const save = () => { try { fs.writeFileSync(file, JSON.stringify(state, null, 2)); onChange(); } catch (e) { console.error('[ประกาศสินค้า] บันทึกไม่ได้:', e.message); } };
 
@@ -91,14 +93,15 @@ function setupNewProductAnnounce(client, opts = {}) {
     };
 
     // ชื่อของทุกชิ้นในบันเดิลจาก discord_shop.json (bundled_skus) — หาจาก sku / product id / ชื่อ · ไม่เจอ = null
-    let shopCache = { mtime: 0, list: [] };
+    let shopCache = { mtime: 0, list: [], cols: [] };
     const loadShopProducts = () => {
         try {
             const path = require('path').resolve(shopFile);
             const mtime = fs.statSync(path).mtimeMs;
             if (mtime !== shopCache.mtime) {
                 const raw = JSON.parse(fs.readFileSync(path, 'utf8'));
-                shopCache = { mtime, list: (raw.collections || raw.application_collections || []).flatMap(c => c.products || []) };
+                const cols = raw.collections || raw.application_collections || [];
+                shopCache = { mtime, cols, list: cols.flatMap(c => c.products || []) };
             }
         } catch (e) { if (e.code !== 'ENOENT') console.error('[ประกาศสินค้า] อ่านไฟล์ร้านไม่ได้:', e.message); }
         return shopCache.list;
@@ -111,6 +114,54 @@ function setupNewProductAnnounce(client, opts = {}) {
         const names = [];
         for (const s of prod?.skus || []) for (const b of s.bundled_skus || []) if (b?.name && !names.includes(b.name)) names.push(b.name);
         return names.length ? names : null;
+    };
+
+    // ───────────── ภาพรวมประกาศคอลแลกชั่น (ดึงรูปจาก discord_shop.json) ─────────────
+    const collectionVisual = (name) => {
+        loadShopProducts();
+        const cols = shopCache.cols || [];
+        const norm = (s) => String(s || '').toLowerCase().trim();
+        const col = cols.find(c => c.name === name)
+            || cols.find(c => norm(c.name) === norm(name))
+            || (norm(name) ? cols.find(c => norm(c.name).includes(norm(name))) : null)
+            || null;
+        const m = col?.tenant_metadata?.collectibles || {};
+        return {
+            colName: col?.name || name,
+            banner: m.hero_banner_url || m.wide_banner_url || m.catalog_banner_url || m.mobile_banner_url || m.mobile_hero_url || null,
+            logo: m.hero_logo_url || m.logo_url || null,
+        };
+    };
+    const bundleVisuals = (items) => {
+        loadShopProducts();
+        const cols = shopCache.cols || [];
+        return items.map(it => {
+            const ids = [it.sku, it.productId].filter(Boolean).map(String);
+            let fg = null, bg = null;
+            outer: for (const c of cols) for (const p of c.products || []) {
+                if (ids.includes(String(p.id))) {
+                    const pa = (p.skus || [])[0]?.preview_asset_paths || {};
+                    fg = pa.fg_static || null; bg = pa.bg_static || null;
+                } else {
+                    for (const s of p.skus || []) if (ids.includes(String(s.id))) {
+                        const pa = s.preview_asset_paths || {};
+                        fg = pa.fg_static || null; bg = pa.bg_static || null;
+                        if (fg) break;
+                    }
+                }
+                if (fg) break outer;
+            }
+            return { fg, bg, name: it.name };
+        });
+    };
+    const draftImage = async (draft, items) => {
+        try {
+            const vis = collectionVisual(draft.collection);
+            return await renderCollectionImage({
+                collectionName: vis.colName, bannerUrl: vis.banner, logoUrl: vis.logo,
+                cards: bundleVisuals(items), inviteUrl,
+            });
+        } catch (e) { console.error('[ประกาศคอลแลกชั่น] สร้างภาพรวมไม่ได้:', e.message); return null; }
     };
 
     // ───────────── แผงเลือก (ข้อความในห้องแอดมิน) ─────────────
@@ -284,6 +335,132 @@ function setupNewProductAnnounce(client, opts = {}) {
         };
     }
 
+    // ───────────── ประกาศคอลแลกชั่น: ตัวอย่างจริง + แก้ไขก่อนส่ง ─────────────
+    const draftItems = (d) => d.keys.filter(k => d.selected.includes(k)).map(k => d.items[k]).filter(Boolean);
+    const draftLinkRow = () => {
+        const link = (label, url, emoji) => { const b = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url); if (emoji) b.setEmoji(emoji); return b; };
+        const btns = [];
+        if (orderChannelId && gid()) btns.push(link('สั่งซื้อกับแอดมิน', `https://discord.com/channels/1554881838382579762/1554881839422906496`, '<a:1271420570311069759:1562679699489034331> '));
+        for (const c of autoChannelIds) if (c.id && gid()) btns.push(link(c.label || 'ดูเรท', `https://discord.com/channels/1554881838382579762/1555201535774953595`, c.emoji || '<a:Bnitro_Gift_melody:1576608383606198346> '));
+        btns.push(link('ดูตัวอย่าง', 'https://discord.com/shop', '<a:1557232356551688272:1561709072137326784> '));
+        return btns.slice(0, 5);
+    };
+
+    async function collectionDraftPayload(draft, { admin = false } = {}) {
+        const sep  = () => new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
+        const text = (c) => new TextDisplayBuilder().setContent(c);
+        const items = draftItems(draft);
+
+        const container = new ContainerBuilder().setAccentColor(color);
+        container.addTextDisplayComponents(text(draft.title ? `## ${draft.title}` : `## — บันเดิลใหม่ ${draft.collection} <a:1476159050243637259:1564569682218848326> `));
+        if (draft.ping && pingRoleIds.length) container.addTextDisplayComponents(text(`<:Discord:1575733146714898462>  แจ้งเตือน ✨ ${pingRoleIds.map(r => `<@&${r}>`).join(' ')}`));
+        container.addSeparatorComponents(sep());
+
+        // ข้อความรายการ: แบบเต็มก่อน ถ้ารวมแล้วจะเกินเปลี่ยนเป็นแบบย่อ (เหมือนประกาศรวมเดิม)
+        const buildBlocks = (compact) => items.map(item => {
+            const p  = eff(item);
+            const ov = item.override || {};
+            const shopUrl = item.sku ? `https://discord.com/shop#itemSkuId=${item.sku}` : 'https://discord.com/shop';
+            const nameLine = compact ? `### » ${item.name}` : `### » [${item.name}](${shopUrl})`;
+            const priceText = compact
+                ? `เมลพาส \`${rate(p.mailNo)}\` (ไม่มี Nitro) · \`${rate(p.mailNitro)}\` (มี Nitro) · ลิงก์ของขวัญ \`${rate(p.gift)}\``
+                : `**เมลพาส** · <a:nqn:1575731613650784370>  ไม่มี Nitro Boost \`${rate(p.mailNo)}\` \n` +
+                  `**เมลพาส** · <a:nqn:1575731613650784370>  มี Nitro Boost \`${rate(p.mailNitro)}\`\n` +
+                  ` <a:Bnitro_Gift_melody:1576608383606198346> **ลิงก์ของขวัญ** \`${rate(p.gift)}\``;
+            return `${nameLine}\n${priceText}${ov.text ? `\n${ov.text}` : ''}`;
+        });
+        let blocks = buildBlocks(false);
+        if (blocks.join('\n\n').length > 3400) blocks = buildBlocks(true);
+        let body = blocks.length ? blocks.join('\n\n') : '— ยังไม่ได้เลือกบันเดิลที่จะประกาศ —';
+        if (body.length > 3500) body = body.slice(0, 3480) + '\n…';
+        if (draft.text) body += `\n\n${draft.text}`;
+        container.addTextDisplayComponents(text(body));
+
+        // ภาพรวมภาพเดียว (แบนเนอร์ + การ์ดบันเดิล + ลิงก์เชิญ) · ไม่ได้ → รูปสินค้าเดิมทีละใบ
+        const files = [];
+        let added = false;
+        if (items.length) {
+            const img = await draftImage(draft, items);
+            if (img?.buffer) {
+                files.push(new AttachmentBuilder(img.buffer, { name: img.name }));
+                container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${img.name}`)));
+                added = true;
+            }
+        }
+        if (!added && items.length) {
+            const urls = [];
+            for (const item of items) {
+                let img = null;
+                try { img = await getImage(item); } catch (e) { console.error('[ประกาศสินค้า] เตรียมรูปไม่ได้:', e.message); }
+                if (img?.buffer) {
+                    const name = img.name || `bundle_${urls.length + 1}.png`;
+                    if (!files.some(f => f.name === name)) files.push(new AttachmentBuilder(img.buffer, { name }));
+                    urls.push(`attachment://${name}`);
+                } else if (img?.url) urls.push(img.url);
+            }
+            for (let i = 0; i < urls.length; i += 10) {
+                const gallery = new MediaGalleryBuilder();
+                for (const u of urls.slice(i, i + 10)) gallery.addItems(new MediaGalleryItemBuilder().setURL(u));
+                container.addMediaGalleryComponents(gallery);
+            }
+        }
+
+        container.addSeparatorComponents(sep());
+        const linkBtns = draftLinkRow();
+        if (linkBtns.length) container.addActionRowComponents(new ActionRowBuilder().addComponents(linkBtns));
+
+        if (admin) {
+            const id = draft.id;
+            const sel = new Set(draft.selected);
+            const menu = new StringSelectMenuBuilder()
+                .setCustomId(`${PREFIX}_csel:${id}`)
+                .setPlaceholder('เลือกบันเดิลที่จะประกาศ')
+                .setMinValues(0)
+                .setMaxValues(Math.min(Math.max(draft.keys.length, 1), 25))
+                .addOptions(draft.keys.slice(0, 25).map(k => ({
+                    label: String(draft.items[k]?.name || k).slice(0, 100),
+                    description: `${draft.items[k]?.kind || 'บันเดิล'}${draft.items[k]?.collection ? ` · ${draft.items[k].collection}` : ''}`.slice(0, 100),
+                    value: k.slice(0, 100),
+                    default: sel.has(k),
+                })));
+            container.addActionRowComponents(new ActionRowBuilder().addComponents(menu));
+            container.addActionRowComponents(new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId(`${PREFIX}_csend:${id}`).setLabel(`ประกาศ (${items.length})`).setEmoji('📢').setStyle(ButtonStyle.Success).setDisabled(items.length === 0),
+                new ButtonBuilder().setCustomId(`${PREFIX}_cedit:${id}`).setLabel('หัวข้อ/ข้อความ').setEmoji('✏️').setStyle(ButtonStyle.Secondary),
+                new ButtonBuilder().setCustomId(`${PREFIX}_cprice:${id}`).setLabel('แก้ราคา').setEmoji('💰').setStyle(ButtonStyle.Secondary).setDisabled(items.length === 0),
+                new ButtonBuilder().setCustomId(`${PREFIX}_ccancel:${id}`).setLabel('ยกเลิก').setEmoji('✖️').setStyle(ButtonStyle.Danger),
+            ));
+        }
+
+        return {
+            components: [container], files, flags: MessageFlags.IsComponentsV2,
+            allowedMentions: (!admin && draft.ping && pingRoleIds.length) ? { roles: pingRoleIds } : { parse: [] },
+        };
+    }
+
+    /** เปิดแผงตัวอย่างประกาศคอลแลกชั่นในห้องแอดมิน (ยังไม่ส่งประกาศจริง) */
+    async function openCollectionDraft(items, { collection = '' } = {}) {
+        const channel = await client.channels.fetch(panelChannelId).catch(() => null);
+        if (!channel) throw new Error(`หาห้องแอดมินไม่เจอ (${panelChannelId || 'ยังไม่ได้ตั้ง NEW_PRODUCT_PANEL_CHANNEL_ID'})`);
+        const list = (items || []).map(it => priceItemOf(it));
+        if (!list.length) throw new Error('ไม่มีสินค้าให้ประกาศ');
+        const colName = collection || list[0].collection || '';
+        const draftId = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+        state.colDrafts = state.colDrafts || {};
+        const keys = [...new Set(list.map(keyOf))];
+        state.colDrafts[draftId] = {
+            id: draftId, collection: colName,
+            keys, items: Object.fromEntries(list.map(it => [keyOf(it), it])),
+            selected: [...keys], title: '', text: '', ping: pingRoleIds.length > 0,
+            channelId: channel.id,
+        };
+        const d = state.colDrafts[draftId];
+        const msg = await channel.send(await collectionDraftPayload(d, { admin: true }));
+        d.messageId = msg.id;
+        save();
+        return { draftId, channelId: msg.channelId, messageId: msg.id };
+    }
+
     /** โพสต์ประกาศรวมหน้าเดียวเข้าห้องประกาศ */
     async function postCombined(items, opts = {}) {
         const channel = await client.channels.fetch(announceChannelId).catch(() => null);
@@ -350,6 +527,39 @@ function setupNewProductAnnounce(client, opts = {}) {
     }
 
 
+    // ── แผงตัวอย่างประกาศคอลแลกชั่น: รีเฟรช / กล่องแก้ไข ──
+    async function refreshDraftPanel(draftId) {
+        const d = state.colDrafts?.[draftId];
+        if (!d) return;
+        try {
+            const ch = await client.channels.fetch(d.channelId);
+            const msg = await ch.messages.fetch(d.messageId);
+            await msg.edit(await collectionDraftPayload(d, { admin: true }));
+        } catch (e) { console.error('[ประกาศคอลแลกชั่น] อัปเดตแผงตัวอย่างไม่ได้:', e.message); }
+    }
+
+    function buildDraftTextModal(d) {
+        const field = (id, label, value, o = {}) => new ActionRowBuilder().addComponents(
+            new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(o.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short)
+                .setRequired(false).setMaxLength(o.max || 100).setValue(String(value ?? '').slice(0, o.max || 100)).setPlaceholder(o.ph || ''));
+        return new ModalBuilder().setCustomId(`${PREFIX}_cmodaltext:${d.id}`).setTitle('แก้ไขหัวข้อประกาศ').addComponents(
+            field('title', 'หัวข้อประกาศ (ว่าง = ใช้แบบมาตรฐาน)', d.title || '', { max: 100, ph: `— บันเดิลใหม่ ${d.collection}` }),
+            field('text', 'ข้อความเพิ่มเติม (ว่าง = ไม่มี)', d.text || '', { max: 1000, paragraph: true, ph: 'เช่น มาแล้ว! เปิดรับออเดอร์ได้เลย' }),
+        );
+    }
+
+    function buildDraftPriceModal(d, key) {
+        const it = d.items[key];
+        const p = eff(it);
+        const field = (id, label, value, ph) => new ActionRowBuilder().addComponents(
+            new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(20).setValue(String(value ?? '')).setPlaceholder(ph));
+        return new ModalBuilder().setCustomId(`${PREFIX}_cmodalprice:${d.id}:${key}`).setTitle(`แก้ราคา: ${it.name}`.slice(0, 45)).addComponents(
+            field('mailNo', 'เมลพาส · ไม่มี Nitro Boost (บาท)', p.mailNo || '', 'เช่น 399'),
+            field('mailNitro', 'เมลพาส · มี Nitro Boost (บาท)', p.mailNitro || '', 'เช่น 350'),
+            field('gift', 'ลิงก์ของขวัญ (บาท)', p.gift || '', 'เช่น 420'),
+        );
+    }
+
     async function refreshPanel(batchId) {
         const b = state.batches[batchId];
         try {
@@ -370,6 +580,130 @@ function setupNewProductAnnounce(client, opts = {}) {
             await interaction.reply({ content: '❌ เฉพาะแอดมินเท่านั้นครับ', flags: MessageFlags.Ephemeral });
             return true;
         }
+        // ── ประกาศคอลแลกชั่น: แผงตัวอย่างจริง + แก้ไขก่อนส่ง ──
+        const draftActions = [`${PREFIX}_csel`, `${PREFIX}_csend`, `${PREFIX}_cedit`, `${PREFIX}_cprice`, `${PREFIX}_cpricesel`, `${PREFIX}_cmodaltext`, `${PREFIX}_cmodalprice`, `${PREFIX}_ccancel`];
+        if (draftActions.includes(action)) {
+            const did = batchId;
+            const rawRest = id.split(':').slice(2);
+            const d = state.colDrafts?.[did];
+            if (!d) {
+                await interaction.reply({ content: '⚠️ แผงตัวอย่างนี้หมดอายุแล้ว (ประกาศ/ยกเลิกไปแล้ว)', flags: MessageFlags.Ephemeral });
+                return true;
+            }
+
+            if (action === `${PREFIX}_csel`) {
+                d.selected = interaction.values.filter(v => d.items[v]);
+                save();
+                const payload = await collectionDraftPayload(d, { admin: true });
+                payload.attachments = [];
+                await interaction.update(payload);
+                return true;
+            }
+
+            if (action === `${PREFIX}_cedit`) {
+                await interaction.showModal(buildDraftTextModal(d));
+                return true;
+            }
+
+            if (action === `${PREFIX}_cmodaltext`) {
+                d.title = interaction.fields.getTextInputValue('title').trim();
+                d.text  = interaction.fields.getTextInputValue('text').trim();
+                save();
+                if (interaction.isFromMessage() && interaction.message?.id === d.messageId) {
+                    const payload = await collectionDraftPayload(d, { admin: true });
+                    payload.attachments = [];
+                    await interaction.update(payload);
+                } else {
+                    await refreshDraftPanel(d.id);
+                    await interaction.reply({ content: '✅ บันทึกแล้ว', flags: MessageFlags.Ephemeral });
+                }
+                return true;
+            }
+
+            if (action === `${PREFIX}_cprice`) {
+                await interaction.reply({
+                    content: '💰 เลือกบันเดิลที่จะแก้ราคา',
+                    flags: MessageFlags.Ephemeral,
+                    components: [new ActionRowBuilder().addComponents(
+                        new StringSelectMenuBuilder().setCustomId(`${PREFIX}_cpricesel:${d.id}`).setPlaceholder('เลือกบันเดิลที่จะแก้ราคา')
+                            .addOptions(d.keys.slice(0, 25).map(k => ({
+                                label: String(d.items[k]?.name || k).slice(0, 100),
+                                description: d.selected.includes(k) ? 'อยู่ในประกาศ' : 'ไม่ได้เลือก',
+                                value: k.slice(0, 100),
+                            }))))],
+                });
+                return true;
+            }
+
+            if (action === `${PREFIX}_cpricesel`) {
+                const key = interaction.values[0];
+                if (!d.items[key]) { await interaction.reply({ content: '⚠️ ไม่พบบันเดิลนี้แล้ว', flags: MessageFlags.Ephemeral }); return true; }
+                await interaction.showModal(buildDraftPriceModal(d, key));
+                return true;
+            }
+
+            if (action === `${PREFIX}_cmodalprice`) {
+                const key = rawRest.join(':');
+                const it = d.items[key];
+                if (!it) { await interaction.reply({ content: '⚠️ ไม่พบบันเดิลนี้แล้ว', flags: MessageFlags.Ephemeral }); return true; }
+                const num = (s) => { s = String(s || '').trim().replace(/,/g, ''); if (!s) return null; const n = Number(s); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+                const vals = {};
+                for (const k of ['mailNo', 'mailNitro', 'gift']) {
+                    vals[k] = num(interaction.fields.getTextInputValue(k));
+                    if (Number.isNaN(vals[k])) { await interaction.reply({ content: '❌ เรทต้องเป็นตัวเลข เช่น 399 หรือ 399.5 (ไม่บันทึก)', flags: MessageFlags.Ephemeral }); return true; }
+                }
+                const ov = { ...(it.override || {}) };
+                const base = getPrices(it) || {};
+                for (const k of ['mailNo', 'mailNitro', 'gift']) {
+                    if (vals[k] != null && Number(base[k] || 0) !== vals[k]) ov[k] = vals[k]; else delete ov[k];
+                }
+                if (Object.keys(ov).length) it.override = ov; else delete it.override;
+                save();
+                await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+                await refreshDraftPanel(d.id);
+                await interaction.editReply({ content: `✅ บันทึกราคา ${it.name} แล้ว` });
+                return true;
+            }
+
+            if (action === `${PREFIX}_ccancel`) {
+                delete state.colDrafts[d.id]; save();
+                const done = new ContainerBuilder().setAccentColor(0xed4245).addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(`### ✖️ ยกเลิกประกาศ “${d.collection}” แล้ว (โดย <@${interaction.user.id}>)`));
+                try {
+                    await interaction.update({ components: [done], flags: MessageFlags.IsComponentsV2, attachments: [], allowedMentions: { parse: [] } });
+                } catch (e) {
+                    await interaction.reply({ content: '✖️ ยกเลิกประกาศแล้ว', flags: MessageFlags.Ephemeral }).catch(() => {});
+                }
+                return true;
+            }
+
+            if (action === `${PREFIX}_csend`) {
+                const items = draftItems(d);
+                if (!items.length) { await interaction.reply({ content: 'ยังไม่ได้เลือกบันเดิลครับ', flags: MessageFlags.Ephemeral }); return true; }
+                const channel = await client.channels.fetch(announceChannelId).catch(() => null);
+                if (!channel) { await interaction.reply({ content: `❌ หาห้องประกาศไม่เจอ (${announceChannelId})`, flags: MessageFlags.Ephemeral }); return true; }
+                await interaction.deferUpdate();
+                try {
+                    await channel.send(await collectionDraftPayload(d, { admin: false }));
+                } catch (e) {
+                    console.error('[ประกาศคอลแลกชั่น] ส่งประกาศไม่สำเร็จ:', e.message);
+                    await interaction.followUp({ content: `❌ ประกาศไม่สำเร็จ: ${e.message}`, flags: MessageFlags.Ephemeral });
+                    return true;
+                }
+                for (const k of d.selected) { if (d.items[k] && !state.done.includes(k)) state.done.push(k); }
+                const colName = d.collection;
+                const nItems = items.length;
+                delete state.colDrafts[d.id]; save();
+                const done = new ContainerBuilder().setAccentColor(0x57f287).addTextDisplayComponents(
+                    new TextDisplayBuilder().setContent(`### ✅ ประกาศคอลแลกชั่น “${colName}” แล้ว (${nItems} บันเดิล) → <#${announceChannelId}>`));
+                try {
+                    await interaction.editReply({ components: [done], flags: MessageFlags.IsComponentsV2, attachments: [], allowedMentions: { parse: [] } });
+                } catch (e) { console.error('[ประกาศคอลแลกชั่น] อัปเดตแผงหลังส่งไม่ได้:', e.message); }
+                return true;
+            }
+            return true;
+        }
+
         const b = state.batches[batchId];
         if (!b) {
             await interaction.update({ content: '⚠️ แผงนี้หมดอายุแล้ว (ประกาศ/ข้ามไปแล้ว หรือข้อมูลถูกล้าง)', embeds: [], components: [] });
@@ -478,7 +812,7 @@ function setupNewProductAnnounce(client, opts = {}) {
         return false;
     }
 
-    return { offer, handleInteraction, combinedPayload, postCombined, state: () => state };
+    return { offer, handleInteraction, combinedPayload, postCombined, openCollectionDraft, state: () => state };
 }
 
 module.exports = { setupNewProductAnnounce };
