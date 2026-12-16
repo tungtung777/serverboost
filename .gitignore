@@ -1,0 +1,40 @@
+node_modules/
+.env
+.env.*
+.vs/
+active_tickets.json
+queue/txt
+# ไฟล์ข้อมูลเครดิตลูกค้า/ออเดอร์ของระบบหน้าร้านบูสต์ — ห้ามอัปขึ้น GitHub (ไม่งั้นรีดีพลอยแล้วยอดเครดิตย้อนกลับเป็นของเก่า)
+customer_wallet.json
+customer_wallet.json.bak
+customer_wallet.json.corrupt-*
+wallet_backups/
+melody_orders.json
+melody_orders.json.bak
+melody_orders.json.corrupt-*
+shop_messages.json
+stock_alert_state.json
+.wallet-*.tmp
+.orders-*.tmp
+price_settings.json
+# ไฟล์ข้อมูลการขาย/ออเดอร์/รายงาน (ข้อมูลลูกค้า)
+sales.json
+sales.json.bak
+sales.json.corrupt-*
+*_orders.json
+*_orders.json.bak
+*_orders.json.corrupt-*
+daily_report.json
+monthly_report.json
+dashboard_url.txt
+points.json
+boost_totals.json
+queue.txt
+review_count.json
+# ไฟล์รันไทม์/ไฟล์ใหญ่ที่ไม่ควรขึ้น GitHub
+cloudflared.exe
+cloudflared
+bin/
+robux-update.zip
+.cloud-attachments/
+.freebuff/

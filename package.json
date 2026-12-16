@@ -1,0 +1,20 @@
+{
+  "name": "ticket-boost-discord-bot",
+  "version": "1.0.0",
+  "description": "บอทดิสคอร์ดตัวเดียว: ระบบตั๋ว/แต้ม/ร้านแลกของรางวัล/สรุปยอดขาย (ticketbot) + ระบบบูสต์ Melody Boost และหน้าร้านเติมเครดิต (SERVERBOOST)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node --max-old-space-size=384 index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "axios": "^1.20.0",
+    "discord.js": "^14.27.0",
+    "dotenv": "^16.6.1",
+    "promptpay-qr": "^0.5.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.5"
+  }
+}
