@@ -42,3 +42,9 @@ robux-update.zip
 # เว็บ (Next.js)
 .next/
 !web/.env.example
+
+.vercel
+.env*
+
+# Vercel CLI link metadata
+.vercel/
