@@ -38,3 +38,7 @@ bin/
 robux-update.zip
 .cloud-attachments/
 .freebuff/
+
+# เว็บ (Next.js)
+.next/
+!web/.env.example

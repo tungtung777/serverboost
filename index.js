@@ -616,6 +616,49 @@ const shopWatcher = setupShopWatcher({
     },
 });
 
+// ── ซิงก์ข้อมูลจริงขึ้นเว็บ (แคตตาล็อกสินค้า + ออเดอร์) ──
+const { setupDataSync } = require('./botDataSync');
+const dataSync = setupDataSync({
+    baseUrl: process.env.WEB_BASE_URL,
+    apiKey: process.env.BOT_API_KEY,
+    getCatalog: () => loadFrames(),
+});
+
+// ── สะพานรับงานจากเว็บ (job queue): ประกาศคอลแลกชั่น / ทดสอบบอทออนไลน์ / สั่งซิงก์ข้อมูล ──
+const { setupWebBridge } = require('./botWebBridge');
+const webBridge = setupWebBridge({
+    baseUrl: process.env.WEB_BASE_URL,
+    apiKey: process.env.BOT_API_KEY,
+    handlers: {
+        'bot.ping': async () => ({
+            pong: true,
+            tag: client.user?.tag || '',
+            uptimeSec: Math.round(process.uptime()),
+        }),
+        'announce.collection': async (p = {}) => {
+            if (!client.isReady()) throw new Error('บอทเพิ่งเริ่ม ยังไม่พร้อมทำงาน');
+            const colKey = String(p.collection || '').trim().toLowerCase();
+            if (!colKey) throw new Error('ไม่ได้ระบุชื่อคอลแลกชั่น');
+            const all = loadFrames();
+            const cols = [...new Set(all.map(f => String(f.collection || '')))];
+            const exact = cols.filter(n => n.toLowerCase() === colKey);
+            const match = exact.length ? exact : cols.filter(n => n.toLowerCase().includes(colKey));
+            const bundles = all.filter(f => f.kind === 'Bundles' && match.includes(String(f.collection || '')))
+                .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
+            if (!bundles.length) throw new Error(`ไม่พบบันเดิลในคอลแลกชั่น “${p.collection}”`);
+            return await newProductAnnouncer.postCollectionNow(bundles, {
+                collection: bundles[0].collection,
+                selected: p.selected || [],
+                title: p.title || '',
+                text: p.text || '',
+                ping: p.ping !== false,
+            });
+        },
+        'sync.catalog': async () => await dataSync.pushCatalog(),
+        'sync.orders': async () => await dataSync.pushOrders(),
+    },
+});
+
 client.once(Events.ClientReady, async () => {
     console.log(`✅ ล็อกอินแล้ว: ${client.user.tag}`);
     // โหลดตัว OCR รอไว้ล่วงหน้า (ไม่รอให้เสร็จ) รูปแรกจะได้ไม่ช้า
@@ -623,6 +666,7 @@ client.once(Events.ClientReady, async () => {
         getOcrWorker().then(() => console.log('🔎 OCR พร้อมใช้งาน')).catch(e => console.error('⚠️ โหลด OCR ล่วงหน้าไม่สำเร็จ (ระบบเช็คเรทจะใช้ไม่ได้จนกว่าจะติดตั้ง tesseract.js):', e.message));
     } catch (e) { console.error('⚠️ โหลด OCR ล่วงหน้าไม่สำเร็จ:', e.message); }
     await restoreFromBackupIfNeeded();   // ถ้าโฟลเดอร์ถูกล้างตอน Deploy → ดึงข้อมูลกลับจากห้องสำรอง
+    try { dataSync.start(); } catch (e) { console.error('[data-sync] เริ่มไม่สำเร็จ:', e.message); }
     await registerSlashCommands();
     await initInviteTracking();
 
@@ -4894,6 +4938,8 @@ const shutdown = async (sig) => {
     console.log(`ได้รับ ${sig} — กำลังปิดบอท (รอบันทึกกระเป๋าเครดิตให้เสร็จ)...`);
     const force = setTimeout(() => process.exit(1), 8_000);
     if (force.unref) force.unref();
+    try { if (webBridge && webBridge.stop) webBridge.stop(); } catch (_) {}
+    try { if (dataSync && dataSync.stop) dataSync.stop(); } catch (_) {}
     try { if (boostShop && boostShop.drain) await boostShop.drain(); } catch (_) {}
     try { await client.destroy(); } catch (_) {}
     process.exit(0);

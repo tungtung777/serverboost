@@ -461,6 +461,30 @@ function setupNewProductAnnounce(client, opts = {}) {
         return { draftId, channelId: msg.channelId, messageId: msg.id };
     }
 
+    /** โพสต์ประกาศคอลแลกชั่นทันที (ใช้จากคิวงานเว็บ — ไม่เปิดแผง draft) */
+    async function postCollectionNow(items, { collection = '', selected = [], title = '', text = '', ping = pingRoleIds.length > 0 } = {}) {
+        const channel = await client.channels.fetch(announceChannelId).catch(() => null);
+        if (!channel) throw new Error(`หาห้องประกาศไม่เจอ (${announceChannelId || 'ยังไม่ได้ตั้ง NEW_PRODUCT_ANNOUNCE_CHANNEL_ID'})`);
+        const list = (items || []).map(it => priceItemOf(it));
+        if (!list.length) throw new Error('ไม่มีสินค้าให้ประกาศ');
+        const colName = collection || list[0].collection || '';
+        const keys = [...new Set(list.map(keyOf))];
+        const wanted = new Set((selected || []).map(String));
+        const sel = wanted.size
+            ? keys.filter(k => wanted.has(k) || wanted.has(String(list.find(it => keyOf(it) === k)?.sku ?? '')))
+            : keys;
+        const draft = {
+            id: 'job', collection: colName, keys,
+            items: Object.fromEntries(list.map(it => [keyOf(it), it])),
+            selected: sel.length ? sel : keys,
+            title: title || '', text: text || '', ping: !!ping,
+        };
+        const msg = await channel.send(await collectionDraftPayload(draft, { admin: false }));
+        for (const k of draft.selected) { if (draft.items[k] && !state.done.includes(k)) state.done.push(k); }
+        save();
+        return { channelId: channel.id, messageId: msg.id, count: draft.selected.length, collection: colName };
+    }
+
     /** โพสต์ประกาศรวมหน้าเดียวเข้าห้องประกาศ */
     async function postCombined(items, opts = {}) {
         const channel = await client.channels.fetch(announceChannelId).catch(() => null);
@@ -812,7 +836,7 @@ function setupNewProductAnnounce(client, opts = {}) {
         return false;
     }
 
-    return { offer, handleInteraction, combinedPayload, postCombined, openCollectionDraft, state: () => state };
+    return { offer, handleInteraction, combinedPayload, postCombined, postCollectionNow, openCollectionDraft, state: () => state };
 }
 
 module.exports = { setupNewProductAnnounce };
