@@ -58,6 +58,13 @@ export default async function HomePage() {
 
     return (
       <>
+        <div className="banner">
+          <div>
+            <h2>🛍️ ยินดีต้อนรับสู่ SERVERBOOST</h2>
+            <p>เลือกซื้อสินค้าดิจิทัล ใส่ตะกร้า และติดตามออเดอร์ได้ที่นี่</p>
+          </div>
+          <Link className="btn btn-sm" href="/shop">ไปหน้าร้านค้า →</Link>
+        </div>
         <div className="page-head">
           <div>
             <h1>สวัสดี {user.name || "ลูกค้า"} 👋</h1>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { addToCart } from "@/lib/cart";
 
 const KIND_ICON = {
   กรอบรูป: "🖼️",
@@ -159,6 +161,13 @@ export default function ShopPage() {
 
   return (
     <>
+      <div className="banner">
+        <div>
+          <h2>🛍️ ร้านค้า SERVERBOOST</h2>
+          <p>เลือกสินค้าที่ชอบ ใส่ตะกร้า แล้วชำระเงินได้เลย</p>
+        </div>
+        <Link className="btn btn-sm" href="/cart">ดูตะกร้า →</Link>
+      </div>
       <div className="page-head">
         <div>
           <h1>ร้านค้า SERVERBOOST</h1>
@@ -305,7 +314,12 @@ export default function ShopPage() {
                     )}
                   </div>
                   <div className="product-body">
-                    <div className="product-name">{p.name}</div>
+                    <div className="product-name">
+                      {p.name}
+                      {p.updatedAt && Date.now() - new Date(p.updatedAt).getTime() < 7 * 24 * 60 * 60 * 1000 && (
+                        <span className="badge" style={{ marginLeft: 6, background: "#22c55e", color: "#fff" }}>ใหม่</span>
+                      )}
+                    </div>
                     <div className="product-meta">{p.collection || "—"}</div>
                     <div className="product-meta">
                       {p.kind || "สินค้า"}
@@ -315,6 +329,17 @@ export default function ShopPage() {
                       <span className="now">{price || "สอบถามราคา"}</span>
                       {priceNitro && <span className="old">Nitro {priceNitro}</span>}
                     </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ marginTop: 8, width: "100%" }}
+                      onClick={() => {
+                        addToCart(p);
+                        setMsg(`เพิ่ม "${p.name}" ลงตะกร้าแล้ว`);
+                      }}
+                    >
+                      🛒 ใส่ตะกร้า
+                    </button>
                   </div>
                   {isAdmin && (
                     <div className="product-actions">

@@ -1,9 +1,61 @@
-import { and, or, ilike, desc, eq, count } from "drizzle-orm";
+import { and, or, ilike, desc, eq, count, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { orders } from "@/db/schema";
+import { orders, products } from "@/db/schema";
 import { getSessionUser, json } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+export async function POST(req) {
+  const user = await getSessionUser();
+  if (!user) return json({ error: "ยังไม่ได้เข้าสู่ระบบ" }, 401);
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "ข้อมูลไม่ถูกต้อง" }, 400);
+  }
+
+  const items = Array.isArray(body?.items) ? body.items : [];
+  if (!items.length) return json({ error: "ตะกร้าว่าง" }, 400);
+
+  const ids = items.map((i) => String(i?.id || "").trim()).filter(Boolean);
+  if (!ids.length) return json({ error: "ไม่พบสินค้า" }, 400);
+
+  const db = getDb();
+  const prods = await db.select().from(products).where(inArray(products.id, ids));
+  // products imported? need import
+  const map = new Map(prods.map((p) => [p.id, p]));
+
+  let amount = 0;
+  const resolved = [];
+  for (const it of items) {
+    const id = String(it?.id || "").trim();
+    const p = map.get(id);
+    if (!p) return json({ error: `ไม่พบสินค้า ${id}` }, 400);
+    const qty = Math.max(1, Number(it?.qty) || 1);
+    const price = Number(p.price) || 0;
+    amount += price * qty;
+    resolved.push({ id, name: p.name, price, qty, imageUrl: p.imageUrl || p.videoUrl || null });
+  }
+
+  const { randomUUID } = await import("node:crypto");
+  const id = `WEB-${Date.now()}-${randomUUID().slice(0, 8)}`;
+  const title = resolved.length === 1 ? resolved[0].name : `สั่งซื้อ ${resolved.length} รายการ`;
+
+  await db.insert(orders).values({
+    id,
+    service: "shop",
+    status: "pending",
+    title,
+    customerId: String(user.discordId || user.id).trim(),
+    customerName: user.name || user.email,
+    amount: amount.toFixed(2),
+    payload: { items: resolved, paymentMethod: body?.paymentMethod || "bank" },
+  });
+
+  return json({ ok: true, id });
+}
 
 export async function GET(req) {
   const user = await getSessionUser();

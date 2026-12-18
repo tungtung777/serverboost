@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { readCart, cartCount } from "@/lib/cart";
 
 const GROUPS = [
   {
@@ -9,6 +11,7 @@ const GROUPS = [
     items: [
       { href: "/", label: "ภาพรวม", ico: "📊", roles: ["admin", "staff", "customer"] },
       { href: "/shop", label: "ร้านค้า", ico: "🛍️", roles: ["admin", "staff", "customer"] },
+      { href: "/cart", label: "ตะกร้า", ico: "🛒", roles: ["admin", "staff", "customer"] },
       { href: "/orders", label: "ออเดอร์", customerLabel: "ออเดอร์ของฉัน", ico: "🧾", roles: ["admin", "staff", "customer"] },
     ],
   },
@@ -30,6 +33,17 @@ const GROUPS = [
 
 export default function SideLinks({ role }) {
   const pathname = usePathname();
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const update = () => setCount(cartCount(readCart()));
+    update();
+    window.addEventListener("sb_cart_change", update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener("sb_cart_change", update);
+      window.removeEventListener("storage", update);
+    };
+  }, []);
   return (
     <>
       {GROUPS.map((g) => {
@@ -45,6 +59,11 @@ export default function SideLinks({ role }) {
                 <Link key={it.href} href={it.href} className={`side-link${active ? " active" : ""}`}>
                   <span className="ico">{it.ico}</span>
                   <span className="label-long">{label}</span>
+                  {it.href === "/cart" && count > 0 && (
+                    <span className="badge" style={{ marginLeft: "auto", background: "var(--accent)", color: "#fff" }}>
+                      {count}
+                    </span>
+                  )}
                 </Link>
               );
             })}
