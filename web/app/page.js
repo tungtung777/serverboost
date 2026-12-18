@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BannerView from "./banner-view";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { count, desc, eq, ne, sql, and, or, ilike } from "drizzle-orm";
@@ -65,6 +66,7 @@ export default async function HomePage() {
 
     return (
       <>
+        <BannerView />
         <div className="banner">
           <div>
             <h2>🛍️ ยินดีต้อนรับสู่ SERVERBOOST</h2>
@@ -227,6 +229,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <BannerView />
       <div className="page-head">
         <div>
           <h1>ภาพรวมร้าน</h1>

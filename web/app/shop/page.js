@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import BannerView from "../banner-view";
 import { addToCart } from "@/lib/cart";
 
 const KIND_ICON = {
@@ -163,6 +164,7 @@ export default function ShopPage() {
 
   return (
     <>
+      <BannerView />
       <div className="banner">
         <div>
           <h2>🛍️ ร้านค้า SERVERBOOST</h2>

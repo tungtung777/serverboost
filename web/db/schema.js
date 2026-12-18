@@ -175,6 +175,25 @@ export const products = pgTable(
   (t) => [index("products_collection_idx").on(t.collection)],
 );
 
+// ───────────── แบนเนอร์ (โปรโมชั่น) ─────────────
+export const banners = pgTable(
+  "banners",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    subtitle: text("subtitle"),
+    imageUrl: text("image_url"),
+    linkUrl: text("link_url"),
+    active: boolean("active").default(true).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("banners_active_sort_idx").on(t.active, t.sortOrder)],
+);
+
 export const DEFAULT_SETTINGS = {
   frame_cost_with_nitro: 28,
   frame_cost_without_nitro: 33,

@@ -21,6 +21,7 @@ const GROUPS = [
       { href: "/jobs", label: "คิวงาน / ประกาศ", ico: "📣", roles: ["admin", "staff"] },
       { href: "/costs", label: "ต้นทุน SKU", ico: "🏷️", roles: ["admin", "staff"] },
       { href: "/settings", label: "ตั้งค่าต้นทุน", ico: "⚙️", roles: ["admin", "staff"] },
+      { href: "/banners", label: "แบนเนอร์", ico: "🖼️", roles: ["admin"] },
       { href: "/users", label: "ผู้ใช้ & สิทธิ์", ico: "👥", roles: ["admin"] },
       { href: "/audit", label: "ประวัติการแก้ไข", ico: "🕘", roles: ["admin"] },
     ],
