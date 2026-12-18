@@ -13,10 +13,14 @@ export async function GET(req) {
   if (user.role !== "admin") return json({ error: "ต้องเป็น admin เท่านั้น" }, 403);
 
   const db = getDb();
-  const [total] = await db.execute(sql`SELECT count(*)::int AS n FROM products`);
-  const [withImg] = await db.execute(sql`SELECT count(*)::int AS n FROM products WHERE image_url IS NOT NULL`);
-  const [withVid] = await db.execute(sql`SELECT count(*)::int AS n FROM products WHERE video_url IS NOT NULL`);
-  const sample = await db.execute(sql`SELECT id, sku, name, image_url, video_url FROM products ORDER BY updated_at DESC LIMIT 8`);
+  const totalRes = await db.execute(sql`SELECT count(*)::int AS n FROM products`);
+  const imgRes = await db.execute(sql`SELECT count(*)::int AS n FROM products WHERE image_url IS NOT NULL`);
+  const vidRes = await db.execute(sql`SELECT count(*)::int AS n FROM products WHERE video_url IS NOT NULL`);
+  const sampleRes = await db.execute(sql`SELECT id, sku, name, image_url, video_url FROM products ORDER BY updated_at DESC LIMIT 8`);
+  const total = (totalRes?.rows || totalRes || [])[0];
+  const withImg = (imgRes?.rows || imgRes || [])[0];
+  const withVid = (vidRes?.rows || vidRes || [])[0];
+  const sample = sampleRes?.rows || sampleRes || [];
   let mapKeys = [];
   try {
     const m = JSON.parse(readFileSync(join(process.cwd(), "data", "media-map.json"), "utf8"));

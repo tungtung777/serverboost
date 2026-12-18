@@ -32,7 +32,8 @@ export async function POST(req) {
         WHERE sku = ${skuId} OR id = ${skuId}
         RETURNING id
       `);
-      updated += (r?.length || 0);
+      const rows = r?.rows || r || [];
+      updated += rows.length;
     } catch (e) {
       // continue
     }
