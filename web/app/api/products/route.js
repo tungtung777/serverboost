@@ -80,6 +80,8 @@ export async function PUT(req) {
 
   const price = toPrice(body?.price);
   const priceNitro = toPrice(body?.priceNitro);
+  const imageUrl = body?.imageUrl === undefined ? undefined : (String(body.imageUrl || "").trim().slice(0, 500) || null);
+  const videoUrl = body?.videoUrl === undefined ? undefined : (String(body.videoUrl || "").trim().slice(0, 500) || null);
   if (Number.isNaN(price) || Number.isNaN(priceNitro)) {
     return json({ error: "ราคาต้องเป็นตัวเลขไม่ติดลบ" }, 400);
   }
@@ -95,6 +97,8 @@ export async function PUT(req) {
     kind: String(body?.kind || "").trim().slice(0, 80) || null,
     price: price === undefined ? old?.price ?? null : price,
     priceNitro: priceNitro === undefined ? old?.priceNitro ?? null : priceNitro,
+    imageUrl: imageUrl === undefined ? old?.imageUrl ?? null : imageUrl,
+    videoUrl: videoUrl === undefined ? old?.videoUrl ?? null : videoUrl,
     active: body?.active === undefined ? old?.active ?? true : !!body.active,
     updatedBy: user.email,
     updatedAt: new Date(),
@@ -112,6 +116,8 @@ export async function PUT(req) {
         kind: row.kind,
         price: row.price,
         priceNitro: row.priceNitro,
+        imageUrl: row.imageUrl,
+        videoUrl: row.videoUrl,
         active: row.active,
         updatedBy: row.updatedBy,
         updatedAt: row.updatedAt,

@@ -19,7 +19,7 @@ function fmtBaht(v) {
   return `${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })} ฿`;
 }
 
-const EMPTY_FORM = { id: "", sku: "", name: "", collection: "", kind: "", price: "", priceNitro: "", active: true };
+const EMPTY_FORM = { id: "", sku: "", name: "", collection: "", kind: "", price: "", priceNitro: "", imageUrl: "", videoUrl: "", active: true };
 
 export default function ShopPage() {
   const [rows, setRows] = useState([]);
@@ -76,6 +76,8 @@ export default function ShopPage() {
       kind: r.kind || "",
       price: r.price ?? "",
       priceNitro: r.priceNitro ?? "",
+      imageUrl: r.imageUrl ?? "",
+      videoUrl: r.videoUrl ?? "",
       active: !!r.active,
     });
     setFormOpen(true);
@@ -103,6 +105,8 @@ export default function ShopPage() {
           ...form,
           price: form.price === "" ? null : Number(form.price),
           priceNitro: form.priceNitro === "" ? null : Number(form.priceNitro),
+          imageUrl: form.imageUrl,
+          videoUrl: form.videoUrl,
         }),
       });
       const d = await r.json();
@@ -201,6 +205,10 @@ export default function ShopPage() {
               <input type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
               <label>ราคาสำหรับผู้มี Nitro (บาท)</label>
               <input type="number" min="0" step="0.01" value={form.priceNitro} onChange={(e) => setForm({ ...form, priceNitro: e.target.value })} />
+              <label>URL รูป (gif/jpg/png) — ไม่บังคับ</label>
+              <input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://..." />
+              <label>URL วิดีโอ (mp4/webm) — ไม่บังคับ</label>
+              <input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="https://..." />
               <label className="check">
                 <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
                 เปิดขาย (แสดงให้ลูกค้าเห็น)
@@ -285,7 +293,15 @@ export default function ShopPage() {
               const priceNitro = fmtBaht(p.priceNitro);
               return (
                 <div className={`product-card${!p.active ? " off" : ""}`} key={p.id}>
-                  <div className="product-thumb">{iconOf(p.kind)}</div>
+                  <div className="product-thumb">
+                    {p.videoUrl ? (
+                      <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : p.imageUrl ? (
+                      <img src={p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      iconOf(p.kind)
+                    )}
+                  </div>
                   <div className="product-body">
                     <div className="product-name">{p.name}</div>
                     <div className="product-meta">{p.collection || "—"}</div>

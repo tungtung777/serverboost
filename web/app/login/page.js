@@ -12,6 +12,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [socialBusy, setSocialBusy] = useState("");
+
+  async function social(provider) {
+    setError("");
+    setSocialBusy(provider);
+    try {
+      await authClient.signIn.social({ provider, callbackURL: "/" });
+    } catch (e) {
+      setError(String(e?.message || "เข้าสู่ระบบไม่สำเร็จ"));
+      setSocialBusy("");
+    }
+  }
   const isSignup = mode === "signup";
 
   async function submit(e) {
@@ -78,6 +90,14 @@ export default function LoginPage() {
           {busy ? "กำลังดำเนินการ..." : isSignup ? "สร้างบัญชีลูกค้า" : "เข้าสู่ระบบ"}
         </button>
         {error && <p className="error">⚠️ {error}</p>}
+        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <button type="button" className="btn btn-sm btn-ghost" style={{ flex: 1 }} disabled={!!socialBusy} onClick={() => social("discord")}>
+            {socialBusy === "discord" ? "กำลัง..." : "Discord"}
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost" style={{ flex: 1 }} disabled={!!socialBusy} onClick={() => social("google")}>
+            {socialBusy === "google" ? "กำลัง..." : "Google"}
+          </button>
+        </div>
         <div className="auth-foot">
           {isSignup ? "มีบัญชีแล้ว? " : "ยังไม่มีบัญชี? "}
           <a
