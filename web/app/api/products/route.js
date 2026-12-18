@@ -40,7 +40,7 @@ export async function GET(req) {
       .select()
       .from(products)
       .where(conds.length ? and(...conds) : undefined)
-      .orderBy(desc(products.updatedAt))
+      .orderBy(sql`${products.id}::bigint desc`)
       .limit(300),
     db
       .select({ collection: products.collection, n: sql`count(*)::int` })
@@ -54,8 +54,20 @@ export async function GET(req) {
       .where(isAdmin ? undefined : eq(products.active, true)),
   ]);
 
+    const now = Date.now();
+    const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+    const rowsWithNew = (rows || []).map((r) => {
+      let isNew = false;
+      try {
+        const id = BigInt(String(r.id));
+        const ts = Number((id >> 22n) + 1420070400000n);
+        if (Number.isFinite(ts) && now - ts < thirtyDays) isNew = true;
+      } catch {}
+      return { ...r, isNew };
+    });
+
     return json({
-      rows,
+      rows: rowsWithNew,
       collections: colRows.filter((c) => c.collection).map((c) => ({ name: c.collection, n: c.n })),
       kinds: kindRows.map((k) => k.kind).filter(Boolean),
       role: user.role,

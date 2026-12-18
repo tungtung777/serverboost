@@ -316,7 +316,7 @@ export default function ShopPage() {
                   <div className="product-body">
                     <div className="product-name">
                       {p.name}
-                      {p.updatedAt && Date.now() - new Date(p.updatedAt).getTime() < 7 * 24 * 60 * 60 * 1000 && (
+                      {p.isNew && (
                         <span className="badge" style={{ marginLeft: 6, background: "#22c55e", color: "#fff" }}>ใหม่</span>
                       )}
                     </div>
