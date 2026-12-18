@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const STATUS_LABEL = {
   queued: "รอคิว",
@@ -24,8 +24,6 @@ export default function JobsPage() {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-
-  // ฟอร์มสร้างงาน
   const [type, setType] = useState("announce.collection");
   const [collection, setCollection] = useState("");
   const [selected, setSelected] = useState("");
@@ -78,32 +76,41 @@ export default function JobsPage() {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "สร้างงานไม่สำเร็จ");
-      setMsg(`ส่งงานเข้าคิวแล้ว (${d.job.id.slice(0, 8)})`);
+      setMsg(`ส่งงานเข้าคิวแล้ว (${String(d.job.id).slice(0, 8)})`);
       setCollection("");
       setSelected("");
       setTitle("");
       setText("");
       load();
-    } catch (e) {
-      setErr(e.message);
+    } catch (e2) {
+      setErr(e2.message);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <main>
-      <h1>คิวงาน / ประกาศ</h1>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>คิวงาน / ประกาศ</h1>
+          <div className="sub">สั่งงานบอทผ่านเว็บ — บอทจะรับงานไปทำภายในไม่กี่วินาที</div>
+        </div>
+      </div>
+
       {err && <p className="error">⚠️ {err}</p>}
 
       {role === "admin" ? (
         <form className="card" onSubmit={create}>
+          <div className="card-title">
+            <strong>สร้างงานใหม่</strong>
+          </div>
           <label>ประเภทงาน</label>
           <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="announce.collection">ประกาศคอลแลกชั่น (announce.collection)</option>
-            <option value="bot.ping">ทดสอบว่าบอทออนไลน์ (bot.ping)</option>
-            <option value="sync.catalog">ซิงก์สินค้า/ต้นทุนจากบอท (sync.catalog)</option>
-            <option value="sync.orders">ซิงก์ออเดอร์จากบอท (sync.orders)</option>
+            <option value="announce.collection">ประกาศคอลแลกชั่น</option>
+            <option value="bot.ping">ทดสอบว่าบอทออนไลน์</option>
+            <option value="sync.catalog">ซิงก์สินค้า/ต้นทุนจากบอท</option>
+            <option value="sync.orders">ซิงก์ออเดอร์จากบอท</option>
           </select>
 
           {type === "announce.collection" && (
@@ -115,7 +122,7 @@ export default function JobsPage() {
                 placeholder="เช่น Winter Hello Kitty And Friends"
                 required
               />
-              <label>SKU ที่จะเลือก (ไม่ต้องกรอก = ทุกบันเดิลในคอลแลกชั่น)</label>
+              <label>SKU ที่จะเลือก (เว้นว่าง = ทุกบันเดิลในคอลแลกชั่น)</label>
               <textarea
                 rows={2}
                 value={selected}
@@ -133,35 +140,38 @@ export default function JobsPage() {
             </>
           )}
 
-          <button type="submit" disabled={busy}>
-            {busy ? "กำลังส่ง..." : "ส่งงานเข้าคิว"}
-          </button>
-          <p className="muted">บอทจะรับงานไปทำภายในไม่กี่วินาที (ต้องมีบอทรันอยู่)</p>
-          {msg && <p className="ok">{msg}</p>}
+          <div className="btn-row">
+            <button type="submit" disabled={busy} style={{ width: "auto", minWidth: 150 }}>
+              {busy ? "กำลังส่ง..." : "ส่งงานเข้าคิว"}
+            </button>
+          </div>
+          {msg && <p className="ok">✅ {msg}</p>}
         </form>
       ) : (
-        <p className="muted">ดูรายการได้อย่างเดียว — สร้างงานต้องเป็น admin</p>
+        <div className="card">
+          <p className="muted" style={{ margin: 0 }}>ดูรายการได้อย่างเดียว — สร้างงานต้องเป็น admin</p>
+        </div>
       )}
 
       <div className="card">
-        <div className="row">
+        <div className="card-title">
           <strong>รายการล่าสุด ({rows.length})</strong>
-          <button className="btn-small" type="button" onClick={load}>
+          <button className="btn btn-sm btn-ghost" type="button" onClick={load}>
             รีเฟรช
           </button>
         </div>
-        {!rows.length && <p className="muted">ยังไม่มีงาน</p>}
+        {!rows.length && <div className="empty">ยังไม่มีงาน</div>}
         {rows.map((j) => (
-          <div className="job" key={j.id}>
-            <div className="row">
+          <div key={j.id} style={{ padding: "12px 0", borderTop: "1px solid var(--border-soft)" }}>
+            <div className="row wrap">
               <span>
                 <b>{j.type}</b>{" "}
                 <span className={`badge badge-${j.status}`}>{STATUS_LABEL[j.status] || j.status}</span>
               </span>
               <span className="muted">{fmtDate(j.createdAt)}</span>
             </div>
-            <div className="muted">
-              {j.id.slice(0, 8)} · โดย {j.createdBy || "-"}
+            <div className="muted" style={{ marginTop: 3 }}>
+              {String(j.id).slice(0, 8)} · โดย {j.createdBy || "-"}
               {j.finishedAt ? ` · จบ ${fmtDate(j.finishedAt)}` : ""}
             </div>
             <pre className="code">{JSON.stringify(j.payload)}</pre>
@@ -170,6 +180,6 @@ export default function JobsPage() {
           </div>
         ))}
       </div>
-    </main>
+    </>
   );
 }

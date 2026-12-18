@@ -1,6 +1,19 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+const ACTION_LABEL = {
+  "job.create": "สร้างงาน",
+  "job.done": "งานสำเร็จ",
+  "job.failed": "งานล้มเหลว",
+  "settings.update": "แก้ตั้งค่าต้นทุน",
+  "cost.update": "แก้ต้นทุน SKU",
+  "product.create": "เพิ่มสินค้า",
+  "product.update": "แก้สินค้า",
+  "product.delete": "ลบสินค้า",
+  "user.role": "เปลี่ยนสิทธิ์ผู้ใช้",
+  "account.update": "แก้ข้อมูลบัญชี",
+};
 
 export default function AuditPage() {
   const [rows, setRows] = useState([]);
@@ -27,32 +40,46 @@ export default function AuditPage() {
   }, [load]);
 
   return (
-    <main>
-      <h1>ประวัติการแก้ไข (Audit log)</h1>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>ประวัติการแก้ไข</h1>
+          <div className="sub">บันทึกทุกการแก้ไขจากเว็บ (audit log)</div>
+        </div>
+        <button className="btn btn-sm btn-ghost" type="button" onClick={load}>
+          รีเฟรช
+        </button>
+      </div>
       {err && <p className="error">⚠️ {err}</p>}
       <div className="card">
-        <div className="row">
+        <div className="card-title">
           <strong>ล่าสุด ({rows.length})</strong>
-          <button className="btn-small" type="button" onClick={load}>
-            รีเฟรช
-          </button>
         </div>
-        {loading && <p className="muted">กำลังโหลด...</p>}
-        {!loading && !rows.length && !err && <p className="muted">ยังไม่มีประวัติ</p>}
+        {loading && <div className="empty">กำลังโหลด...</div>}
+        {!loading && !rows.length && !err && <div className="empty">ยังไม่มีประวัติ</div>}
         {rows.map((r) => (
-          <div className="job" key={r.id}>
-            <div className="row">
+          <div key={r.id} style={{ padding: "12px 0", borderTop: "1px solid var(--border-soft)" }}>
+            <div className="row wrap">
               <span>
-                <b>{r.action}</b>{" "}
-                {r.entity ? <span className="muted">{r.entity}{r.entityId ? `:${r.entityId}` : ""}</span> : null}
+                <b>{ACTION_LABEL[r.action] || r.action}</b>{" "}
+                <span className="badge">{r.action}</span>
+                {r.entity ? (
+                  <span className="muted">
+                    {" "}· {r.entity}
+                    {r.entityId ? `: ${r.entityId}` : ""}
+                  </span>
+                ) : null}
               </span>
               <span className="muted">{new Date(r.createdAt).toLocaleString("th-TH")}</span>
             </div>
-            <div className="muted">โดย {r.userEmail || "-"}{r.ip ? ` · ${r.ip}` : ""}</div>
-            {r.detail && <pre className="code">{JSON.stringify(r.detail)}</pre>}
+            <div className="muted" style={{ marginTop: 3 }}>
+              โดย {r.userEmail || "-"}
+              {r.ip ? ` · ${r.ip}` : ""}
+            </div>
+            {r.detail && <pre className="code">{JSON.stringify(r.detail, null, 2)}</pre>}
           </div>
         ))}
       </div>
-    </main>
+    </>
   );
 }

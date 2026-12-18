@@ -20,7 +20,8 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
-  role: text("role").default("staff").notNull(), // admin | staff
+  role: text("role").default("customer").notNull(), // admin | staff | customer
+  discordId: text("discord_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -152,6 +153,24 @@ export const legacySync = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [unique("legacy_sync_source_status").on(t.source, t.status)],
+);
+
+// ───────────── สินค้า (หน้าร้านลูกค้า) ─────────────
+export const products = pgTable(
+  "products",
+  {
+    id: text("id").primaryKey(),
+    sku: text("sku"),
+    name: text("name").notNull(),
+    collection: text("collection"),
+    kind: text("kind"),
+    price: numeric("price", { precision: 10, scale: 2 }),
+    priceNitro: numeric("price_nitro", { precision: 10, scale: 2 }),
+    active: boolean("active").default(true).notNull(),
+    updatedBy: text("updated_by"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("products_collection_idx").on(t.collection)],
 );
 
 export const DEFAULT_SETTINGS = {

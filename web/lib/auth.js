@@ -5,8 +5,24 @@ import { schema } from "@/db";
 
 let _auth = null;
 
+function siteUrl() {
+  return (process.env.BETTER_AUTH_URL || "http://localhost:3000").trim().replace(/\/+$/, "");
+}
+
 export function getAuth() {
   if (_auth) return _auth;
+  const baseURL = siteUrl();
+  const trustedOrigins = [
+    ...new Set(
+      [
+        baseURL,
+        "https://serverboost-one.vercel.app",
+        "https://www.cometnew.com",
+        "https://cometnew.com",
+        "http://localhost:3000",
+      ].filter(Boolean),
+    ),
+  ];
   _auth = betterAuth({
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     emailAndPassword: { enabled: true },
@@ -14,13 +30,20 @@ export function getAuth() {
       additionalFields: {
         role: {
           type: "string",
-          defaultValue: "staff", // admin | staff
+          defaultValue: "customer", // admin | staff | customer
+          input: false,
+        },
+        discordId: {
+          type: "string",
+          required: false,
+          defaultValue: "",
           input: false,
         },
       },
     },
     secret: process.env.BETTER_AUTH_SECRET,
-    baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+    baseURL,
+    trustedOrigins,
   });
   return _auth;
 }

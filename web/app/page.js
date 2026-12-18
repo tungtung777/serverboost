@@ -1,90 +1,292 @@
-import { headers } from "next/headers";
 import Link from "next/link";
-import { count, eq, sql } from "drizzle-orm";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { count, desc, eq, ne, sql, and, or, ilike } from "drizzle-orm";
 import { getAuth } from "@/lib/auth";
 import { getDb } from "@/db";
-import { jobs, orders as ordersTable } from "@/db/schema";
+import { jobs, orders as ordersTable, products, user as userTable } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
-  let user = null;
-  let error = null;
-  let stats = null;
+const SERVICE_LABEL = {
+  shop: "ร้าน (ตั๋ว)",
+  boost: "บูสต์",
+  melody: "Melody Boost",
+  rov: "ROV",
+  ff: "Free Fire",
+  robux: "Roblox",
+};
+const BAD_STATUS = ["failed", "cancelled", "canceled", "refunded"];
 
+function fmtBaht(v) {
+  if (v === null || v === undefined || v === "") return "-";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "-";
+  return `${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })} ฿`;
+}
+function fmtDate(v) {
   try {
-    const session = await getAuth().api.getSession({ headers: await headers() });
-    user = session?.user || null;
-    if (user) {
-      const db = getDb();
-      const [[queued], [running], [done], [ordersCount]] = await Promise.all([
-        db.select({ n: count() }).from(jobs).where(eq(jobs.status, "queued")),
-        db.select({ n: count() }).from(jobs).where(eq(jobs.status, "running")),
-        db.select({ n: count() }).from(jobs).where(eq(jobs.status, "done")),
-        db.select({ n: count() }).from(ordersTable),
-      ]);
-      stats = { queued: queued?.n ?? 0, running: running?.n ?? 0, done: done?.n ?? 0, orders: ordersCount?.n ?? 0 };
-    }
-  } catch (e) {
-    error = e?.message || "เชื่อมต่อฐานข้อมูลไม่ได้";
+    return new Date(v).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" });
+  } catch {
+    return "-";
   }
+}
 
-  if (!user) {
+export default async function HomePage() {
+  const session = await getAuth().api.getSession({ headers: await headers() }).catch(() => null);
+  const user = session?.user || null;
+  if (!user) redirect("/login");
+
+  const db = getDb();
+  const role = user.role || "customer";
+  const isStaff = role === "admin" || role === "staff";
+
+  if (!isStaff) {
+    const discordId = String(user.discordId || "").trim();
+    const rows = discordId
+      ? await db
+          .select()
+          .from(ordersTable)
+          .where(eq(ordersTable.customerId, discordId))
+          .orderBy(desc(ordersTable.createdAt))
+          .limit(8)
+      : [];
+    const active = rows.filter((o) => !BAD_STATUS.includes(String(o.status))).length;
+    const spent = rows
+      .filter((o) => !BAD_STATUS.includes(String(o.status)))
+      .reduce((a, o) => a + (Number(o.amount) || 0), 0);
+
     return (
-      <main>
-        <h1>SERVERBOOST Web</h1>
+      <>
+        <div className="page-head">
+          <div>
+            <h1>สวัสดี {user.name || "ลูกค้า"} 👋</h1>
+            <div className="sub">ติดตามคำสั่งซื้อและเลือกซื้อสินค้าของ SERVERBOOST ได้ที่นี่</div>
+          </div>
+          <Link className="btn btn-sm" href="/shop">
+            🛍️ ไปหน้าร้านค้า
+          </Link>
+        </div>
+
+        {!discordId && (
+          <div className="card" style={{ borderColor: "rgba(251,191,36,.4)" }}>
+            <strong>🔗 ยังไม่ได้ผูก Discord ID</strong>
+            <p className="muted" style={{ margin: "6px 0 10px" }}>
+              ผูก Discord ID เพื่อให้ระบบแสดงออเดอร์ของคุณจากบอทโดยอัตโนมัติ
+            </p>
+            <Link className="btn btn-sm" href="/account">
+              ไปผูก Discord ID
+            </Link>
+          </div>
+        )}
+
+        <div className="stats">
+          <div className="stat accent">
+            <div className="label">ออเดอร์ทั้งหมดของฉัน</div>
+            <div className="value">{rows.length > 8 ? "8+" : rows.length}</div>
+            <div className="hint">จากบอท Discord</div>
+          </div>
+          <div className="stat ok">
+            <div className="label">กำลังดำเนินการ</div>
+            <div className="value">{active}</div>
+            <div className="hint">รอชำระ / กำลังทำ</div>
+          </div>
+          <div className="stat">
+            <div className="label">ยอดใช้จ่าย (ล่าสุด)</div>
+            <div className="value">{fmtBaht(spent)}</div>
+            <div className="hint">ไม่รวมรายการยกเลิก</div>
+          </div>
+        </div>
+
         <div className="card">
-          {error ? (
-            <>
-              <p className="error">⚠️ {error}</p>
-              <p className="muted">ตั้งค่า DATABASE_URL ใน .env ก่อน แล้วรีสตาร์ทเซิร์ฟเวอร์</p>
-            </>
+          <div className="card-title">
+            <strong>ออเดอร์ล่าสุดของฉัน</strong>
+            <Link className="btn btn-sm btn-ghost" href="/orders">
+              ดูทั้งหมด
+            </Link>
+          </div>
+          {!rows.length ? (
+            <div className="empty">
+              <div className="big">🧾</div>
+              {discordId ? "ยังไม่มีออเดอร์ในระบบ" : "ผูก Discord ID ก่อนเพื่อดูออเดอร์ของคุณ"}
+            </div>
           ) : (
-            <>
-              <p>ยังไม่ได้เข้าสู่ระบบ</p>
-              <Link href="/login">ไปหน้าเข้าสู่ระบบ</Link>
-            </>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>สินค้า</th>
+                    <th>บริการ</th>
+                    <th>สถานะ</th>
+                    <th>ยอด</th>
+                    <th>เวลา</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((o) => (
+                    <tr key={o.id}>
+                      <td>{o.title || "-"}</td>
+                      <td>{SERVICE_LABEL[o.service] || o.service}</td>
+                      <td>
+                        <span className={`badge badge-${o.status}`}>{o.status}</span>
+                      </td>
+                      <td>{fmtBaht(o.amount)}</td>
+                      <td className="muted">{fmtDate(o.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
-      </main>
+      </>
     );
   }
 
+  // ── admin / staff ──
+  const badCond = or(
+    eq(ordersTable.status, "failed"),
+    eq(ordersTable.status, "cancelled"),
+    eq(ordersTable.status, "canceled"),
+    eq(ordersTable.status, "refunded"),
+  );
+
+  const [
+    [ordersCount],
+    [revenueRow],
+    [queuedJobs],
+    [productsCount],
+    [usersCount],
+    recentOrders,
+    recentJobs,
+  ] = await Promise.all([
+    db.select({ n: count() }).from(ordersTable),
+    db
+      .select({ total: sql`coalesce(sum(${ordersTable.amount}), 0)` })
+      .from(ordersTable)
+      .where(sql`${ordersTable.amount} is not null and (${ordersTable.status} is null or not (${badCond}))`),
+    db.select({ n: count() }).from(jobs).where(eq(jobs.status, "queued")),
+    db.select({ n: count() }).from(products).where(eq(products.active, true)),
+    db.select({ n: count() }).from(userTable),
+    db.select().from(ordersTable).orderBy(desc(ordersTable.createdAt)).limit(7),
+    db.select().from(jobs).orderBy(desc(jobs.createdAt)).limit(4),
+  ]);
+
+  const quick = [
+    { href: "/orders", ico: "🧾", title: "ออเดอร์ทั้งหมด", sub: "ค้นหา กรอง และส่งออก CSV" },
+    { href: "/shop", ico: "🛍️", title: "จัดการสินค้า", sub: `สินค้าที่เปิดขาย ${productsCount?.n ?? 0} รายการ` },
+    { href: "/jobs", ico: "📣", title: "คิวงาน / ประกาศ", sub: `รอคิว ${queuedJobs?.n ?? 0} งาน` },
+    { href: "/users", ico: "👥", title: "ผู้ใช้ & สิทธิ์", sub: `ผู้ใช้ทั้งหมด ${usersCount?.n ?? 0} คน` },
+  ];
+
   return (
-    <main>
-      <h1>SERVERBOOST Web</h1>
-      <div className="card">
-        <p>สวัสดี {user.name || user.email}</p>
-        <p className="muted">
-          สิทธิ์: {user.role === "admin" ? "ผู้ดูแล (admin)" : "พนักงาน (staff)"}
-        </p>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>ภาพรวมร้าน</h1>
+          <div className="sub">
+            {role === "admin" ? "ผู้ดูแลระบบ" : "พนักงาน"} · ข้อมูลซิงก์จากบอทอัตโนมัติ
+          </div>
+        </div>
       </div>
-      <div className="grid">
-        <Link className="card link-card" href="/jobs">
-          <strong>คิวงาน / ประกาศ</strong>
-          <span className="muted">
-            รอ {stats.queued} · กำลังทำ {stats.running} · เสร็จ {stats.done}
-          </span>
-        </Link>
-        <Link className="card link-card" href="/settings">
-          <strong>ตั้งค่าต้นทุน</strong>
-          <span className="muted">ต้นทุนกรอบรูป มี/ไม่มี Nitro</span>
-        </Link>
-        <Link className="card link-card" href="/costs">
-          <strong>ต้นทุน SKU</strong>
-          <span className="muted">ค้นหาและแก้ต้นทุนรายชิ้น</span>
-        </Link>
-        <Link className="card link-card" href="/orders">
-          <strong>ออเดอร์</strong>
-          <span className="muted">ทั้งหมด {stats.orders} รายการ (ซิงก์จากบอท)</span>
-        </Link>
-        {user.role === "admin" && (
-          <Link className="card link-card" href="/audit">
-            <strong>ประวัติการแก้ไข</strong>
-            <span className="muted">Audit log</span>
+
+      <div className="stats">
+        <div className="stat accent">
+          <div className="label">ออเดอร์ทั้งหมด</div>
+          <div className="value">{Number(ordersCount?.n ?? 0).toLocaleString("th-TH")}</div>
+          <div className="hint">ทุกบริการจากบอท</div>
+        </div>
+        <div className="stat ok">
+          <div className="label">ยอดขายรวม (ไม่รวมยกเลิก)</div>
+          <div className="value">{fmtBaht(revenueRow?.total)}</div>
+          <div className="hint">จากออเดอร์ที่มียอดเงิน</div>
+        </div>
+        <div className="stat warn">
+          <div className="label">งานรอคิว</div>
+          <div className="value">{Number(queuedJobs?.n ?? 0)}</div>
+          <div className="hint">ส่งไปให้บอททำ</div>
+        </div>
+        <div className="stat">
+          <div className="label">สินค้าเปิดขาย</div>
+          <div className="value">{Number(productsCount?.n ?? 0)}</div>
+          <div className="hint">แสดงในหน้าร้านค้า</div>
+        </div>
+      </div>
+
+      <div className="stats">
+        {quick.map((q) => (
+          <Link className="link-card" href={q.href} key={q.href}>
+            <span className="ico">{q.ico}</span>
+            <span>
+              <strong style={{ display: "block", fontSize: 14 }}>{q.title}</strong>
+              <span className="muted">{q.sub}</span>
+            </span>
           </Link>
-        )}
+        ))}
       </div>
-    </main>
+
+      <div className="grid2">
+        <div className="card">
+          <div className="card-title">
+            <strong>ออเดอร์ล่าสุด</strong>
+            <Link className="btn btn-sm btn-ghost" href="/orders">
+              ดูทั้งหมด
+            </Link>
+          </div>
+          {!recentOrders.length ? (
+            <div className="empty">ยังไม่มีออเดอร์</div>
+          ) : (
+            <table>
+              <tbody>
+                {recentOrders.map((o) => (
+                  <tr key={o.id}>
+                    <td>
+                      <b>{o.title || "-"}</b>
+                      <div className="muted">
+                        {SERVICE_LABEL[o.service] || o.service} · {fmtDate(o.createdAt)}
+                      </div>
+                    </td>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      <span className={`badge badge-${o.status}`}>{o.status}</span>
+                      <div style={{ fontWeight: 700, marginTop: 4 }}>{fmtBaht(o.amount)}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-title">
+            <strong>งานล่าสุดในคิว</strong>
+            <Link className="btn btn-sm btn-ghost" href="/jobs">
+              ดูทั้งหมด
+            </Link>
+          </div>
+          {!recentJobs.length ? (
+            <div className="empty">ยังไม่มีงาน</div>
+          ) : (
+            <table>
+              <tbody>
+                {recentJobs.map((j) => (
+                  <tr key={j.id}>
+                    <td>
+                      <b>{j.type}</b>
+                      <div className="muted">
+                        {fmtDate(j.createdAt)} · {j.createdBy || "-"}
+                      </div>
+                    </td>
+                    <td style={{ textAlign: "right" }}>
+                      <span className={`badge badge-${j.status}`}>{j.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

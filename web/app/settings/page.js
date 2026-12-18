@@ -49,20 +49,25 @@ export default function SettingsPage() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "บันทึกไม่สำเร็จ");
       setMsg("บันทึกแล้ว");
-    } catch (e) {
-      setErr(e.message);
+    } catch (e2) {
+      setErr(e2.message);
     } finally {
       setBusy(false);
     }
   }
 
-  if (loading) return <main><p className="muted">กำลังโหลด...</p></main>;
+  if (loading) return <div className="empty">กำลังโหลด...</div>;
 
   return (
-    <main>
-      <h1>ตั้งค่าต้นทุน</h1>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>ตั้งค่าต้นทุน</h1>
+          <div className="sub">ต้นทุนกรอบรูปเริ่มต้นต่อชิ้น ใช้คำนวณกำไร</div>
+        </div>
+      </div>
       {err && <p className="error">⚠️ {err}</p>}
-      <form className="card" onSubmit={save}>
+      <form className="card" onSubmit={save} style={{ maxWidth: 520 }}>
         <label>ต้นทุนกรอบรูป (มี Nitro) — บาท/ชิ้น</label>
         <input
           type="number"
@@ -90,8 +95,8 @@ export default function SettingsPage() {
         ) : (
           <p className="muted">ดูได้อย่างเดียว — แก้ไขต้องเป็น admin</p>
         )}
-        {msg && <p className="ok">{msg}</p>}
+        {msg && <p className="ok">✅ {msg}</p>}
       </form>
-    </main>
+    </>
   );
 }

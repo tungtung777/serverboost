@@ -1,0 +1,328 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+const KIND_ICON = {
+  กรอบรูป: "🖼️",
+  เอฟเฟกต์โปรไฟล์: "✨",
+  ป้ายชื่อ: "🏷️",
+  Bundles: "📦",
+};
+
+function iconOf(kind) {
+  return KIND_ICON[kind] || "🎁";
+}
+function fmtBaht(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  return `${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })} ฿`;
+}
+
+const EMPTY_FORM = { id: "", sku: "", name: "", collection: "", kind: "", price: "", priceNitro: "", active: true };
+
+export default function ShopPage() {
+  const [rows, setRows] = useState([]);
+  const [collections, setCollections] = useState([]);
+  const [kinds, setKinds] = useState([]);
+  const [role, setRole] = useState("");
+  const [collection, setCollection] = useState("");
+  const [kind, setKind] = useState("");
+  const [q, setQ] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async (f = {}) => {
+    setLoading(true);
+    setErr("");
+    try {
+      const p = new URLSearchParams();
+      if (f.collection) p.set("collection", f.collection);
+      if (f.kind) p.set("kind", f.kind);
+      if (f.q) p.set("q", f.q);
+      const r = await fetch(`/api/products?${p.toString()}`, { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "โหลดสินค้าไม่สำเร็จ");
+      setRows(d.rows || []);
+      setCollections(d.collections || []);
+      setKinds(d.kinds || []);
+      setRole(d.role || "");
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load({ collection, kind, q });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collection, kind]);
+
+  const isAdmin = role === "admin";
+
+  function openEdit(r) {
+    setMsg("");
+    setErr("");
+    setForm({
+      id: r.id,
+      sku: r.sku || "",
+      name: r.name || "",
+      collection: r.collection || "",
+      kind: r.kind || "",
+      price: r.price ?? "",
+      priceNitro: r.priceNitro ?? "",
+      active: !!r.active,
+    });
+    setFormOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openNew() {
+    setMsg("");
+    setErr("");
+    setForm(EMPTY_FORM);
+    setFormOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    setMsg("");
+    setErr("");
+    setBusy(true);
+    try {
+      const r = await fetch("/api/products", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          price: form.price === "" ? null : Number(form.price),
+          priceNitro: form.priceNitro === "" ? null : Number(form.priceNitro),
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "บันทึกไม่สำเร็จ");
+      setMsg(`บันทึกสินค้า "${d.row.name}" แล้ว`);
+      setFormOpen(false);
+      setForm(EMPTY_FORM);
+      load({ collection, kind, q });
+    } catch (e2) {
+      setErr(e2.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleActive(r) {
+    setMsg("");
+    setErr("");
+    try {
+      const res = await fetch("/api/products", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...r, active: !r.active, price: r.price, priceNitro: r.priceNitro }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "เปลี่ยนสถานะไม่สำเร็จ");
+      setMsg(`${r.active ? "ซ่อน" : "เปิดขาย"} "${r.name}" แล้ว`);
+      load({ collection, kind, q });
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  async function remove(r) {
+    if (!confirm(`ลบสินค้า "${r.name}" ออกจากระบบ?`)) return;
+    setMsg("");
+    setErr("");
+    try {
+      const res = await fetch(`/api/products?id=${encodeURIComponent(r.id)}`, { method: "DELETE" });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || "ลบไม่สำเร็จ");
+      setMsg(`ลบ "${r.name}" แล้ว`);
+      load({ collection, kind, q });
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>ร้านค้า SERVERBOOST</h1>
+          <div className="sub">
+            {isAdmin ? "จัดการสินค้าและราคาที่แสดงให้ลูกค้าเห็น" : "เลือกดูสินค้าและราคาล่าสุด — สั่งซื้อได้ผ่าน Discord"}
+          </div>
+        </div>
+        {isAdmin && (
+          <button type="button" className="btn btn-sm" onClick={openNew}>
+            ＋ เพิ่มสินค้า
+          </button>
+        )}
+      </div>
+
+      {err && <p className="error">⚠️ {err}</p>}
+      {msg && <p className="ok">✅ {msg}</p>}
+
+      {isAdmin && formOpen && (
+        <form className="card" onSubmit={save}>
+          <div className="card-title">
+            <strong>{form.id && rows.some((x) => x.id === form.id) ? "แก้ไขสินค้า" : "เพิ่มสินค้าใหม่"}</strong>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setFormOpen(false)}>
+              ปิด
+            </button>
+          </div>
+          <div className="grid2">
+            <div>
+              <label>รหัสสินค้า (id) — ใช้ระบุตัวสินค้า</label>
+              <input value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} required placeholder="เช่น 1574562395852898455" />
+              <label>SKU (ไม่บังคับ)</label>
+              <input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+              <label>ชื่อสินค้า</label>
+              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              <label>คอลแลกชั่น</label>
+              <input value={form.collection} onChange={(e) => setForm({ ...form, collection: e.target.value })} placeholder="เช่น Winter Hello Kitty And Friends" />
+            </div>
+            <div>
+              <label>ประเภท</label>
+              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+                <option value="">— เลือก —</option>
+                {["กรอบรูป", "เอฟเฟกต์โปรไฟล์", "ป้ายชื่อ", "Bundles", ...kinds.filter((k) => !["กรอบรูป", "เอฟเฟกต์โปรไฟล์", "ป้ายชื่อ", "Bundles"].includes(k))].map((k) => (
+                  <option key={k} value={k}>{k}</option>
+                ))}
+              </select>
+              <label>ราคาปกติ (บาท)</label>
+              <input type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+              <label>ราคาสำหรับผู้มี Nitro (บาท)</label>
+              <input type="number" min="0" step="0.01" value={form.priceNitro} onChange={(e) => setForm({ ...form, priceNitro: e.target.value })} />
+              <label className="check">
+                <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+                เปิดขาย (แสดงให้ลูกค้าเห็น)
+              </label>
+            </div>
+          </div>
+          <div className="btn-row">
+            <button type="submit" disabled={busy} style={{ width: "auto", minWidth: 140 }}>
+              {busy ? "กำลังบันทึก..." : "บันทึกสินค้า"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="card">
+        <div className="toolbar">
+          <div className="search">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && load({ collection, kind, q })}
+              placeholder="ค้นหาชื่อสินค้า / คอลแลกชั่น / SKU"
+            />
+            <button type="button" className="btn btn-sm" onClick={() => load({ collection, kind, q })}>
+              ค้นหา
+            </button>
+          </div>
+          <select
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value);
+            }}
+          >
+            <option value="">ทุกประเภท</option>
+            {kinds.map((k) => (
+              <option key={k} value={k}>{k}</option>
+            ))}
+          </select>
+        </div>
+        {collections.length > 0 && (
+          <>
+            <div className="divider" />
+            <div className="collection-pills">
+              <button type="button" className={`pill${collection === "" ? " active" : ""}`} onClick={() => setCollection("")}>
+                ทั้งหมด
+              </button>
+              {collections.slice(0, 18).map((c) => (
+                <button
+                  type="button"
+                  key={c.name}
+                  className={`pill${collection === c.name ? " active" : ""}`}
+                  onClick={() => setCollection(c.name)}
+                >
+                  {c.name} ({c.n})
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {loading && <div className="empty">กำลังโหลดสินค้า...</div>}
+      {!loading && !rows.length && (
+        <div className="card">
+          <div className="empty">
+            <div className="big">🛍️</div>
+            {isAdmin ? "ยังไม่มีสินค้า — กด “เพิ่มสินค้า” หรือรันสคริปต์นำเข้าสินค้า" : "ไม่พบสินค้าที่ค้นหา"}
+          </div>
+        </div>
+      )}
+
+      {!loading && rows.length > 0 && (
+        <>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <span className="muted">
+              แสดง {rows.length} รายการ{collection ? ` ในคอลแลกชั่น ${collection}` : ""} (สูงสุด 300 รายการ)
+            </span>
+          </div>
+          <div className="product-grid">
+            {rows.map((p) => {
+              const price = fmtBaht(p.price);
+              const priceNitro = fmtBaht(p.priceNitro);
+              return (
+                <div className={`product-card${!p.active ? " off" : ""}`} key={p.id}>
+                  <div className="product-thumb">{iconOf(p.kind)}</div>
+                  <div className="product-body">
+                    <div className="product-name">{p.name}</div>
+                    <div className="product-meta">{p.collection || "—"}</div>
+                    <div className="product-meta">
+                      {p.kind || "สินค้า"}
+                      {!p.active && " · ซ่อนอยู่"}
+                    </div>
+                    <div className="product-price">
+                      <span className="now">{price || "สอบถามราคา"}</span>
+                      {priceNitro && <span className="old">Nitro {priceNitro}</span>}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <div className="product-actions">
+                      <button type="button" className="btn btn-sm btn-ghost" style={{ flex: 1 }} onClick={() => openEdit(p)}>
+                        แก้ไข
+                      </button>
+                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => toggleActive(p)}>
+                        {p.active ? "ซ่อน" : "เปิดขาย"}
+                      </button>
+                      <button type="button" className="btn btn-sm btn-ghost" style={{ color: "#fca5a5" }} onClick={() => remove(p)}>
+                        ลบ
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {!isAdmin && !loading && rows.length > 0 && (
+        <p className="muted" style={{ marginTop: 18, textAlign: "center" }}>
+          สนใจสั่งซื้อหรือมีคำถามเกี่ยวกับสินค้า ติดต่อทีมงานได้ใน Discord ของ SERVERBOOST
+        </p>
+      )}
+    </>
+  );
+}

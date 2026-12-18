@@ -13,7 +13,7 @@ export default function LogoutButton() {
     router.refresh();
   }
   return (
-    <button className="btn-small" onClick={logout} type="button">
+    <button className="btn-sm btn-ghost" onClick={logout} type="button">
       ออกจากระบบ
     </button>
   );
