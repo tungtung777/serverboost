@@ -1,0 +1,32 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { getSessionUser, json } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function GET(req) {
+  const user = await getSessionUser();
+  if (!user) return json({ error: "ยังไม่ได้เข้าสู่ระบบ" }, 401);
+  if (user.role !== "admin") return json({ error: "ต้องเป็น admin เท่านั้น" }, 403);
+
+  const db = getDb();
+  const [total] = await db.execute(sql`SELECT count(*)::int AS n FROM products`);
+  const [withImg] = await db.execute(sql`SELECT count(*)::int AS n FROM products WHERE image_url IS NOT NULL`);
+  const [withVid] = await db.execute(sql`SELECT count(*)::int AS n FROM products WHERE video_url IS NOT NULL`);
+  const sample = await db.execute(sql`SELECT id, sku, name, image_url, video_url FROM products ORDER BY updated_at DESC LIMIT 8`);
+  let mapKeys = [];
+  try {
+    const m = JSON.parse(readFileSync(join(process.cwd(), "data", "media-map.json"), "utf8"));
+    mapKeys = Object.keys(m).slice(0, 8);
+  } catch {}
+  return json({
+    total: total?.n ?? null,
+    withImage: withImg?.n ?? null,
+    withVideo: withVid?.n ?? null,
+    sample,
+    mediaMapKeysSample: mapKeys,
+  });
+}

@@ -24,19 +24,20 @@ export async function POST(req) {
   let updated = 0;
   for (const [skuId, m] of Object.entries(map)) {
     try {
-      await db.execute(sql`
+      const r = await db.execute(sql`
         UPDATE products
         SET image_url = COALESCE(${m.i ?? null}, image_url),
             video_url = COALESCE(${m.v ?? null}, video_url),
             updated_at = NOW()
         WHERE sku = ${skuId} OR id = ${skuId}
+        RETURNING id
       `);
-      updated++;
+      updated += (r?.length || 0);
     } catch (e) {
       // continue
     }
   }
-  return json({ ok: true, entries: Object.keys(map).length, attempted: updated });
+  return json({ ok: true, entries: Object.keys(map).length, updated });
 }
 
 export async function GET(req) {
