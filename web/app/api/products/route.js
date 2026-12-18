@@ -33,7 +33,9 @@ export async function GET(req) {
   }
 
   const db = getDb();
-  const [rows, colRows, kindRows] = await Promise.all([
+  let rows, colRows, kindRows;
+  try {
+    [rows, colRows, kindRows] = await Promise.all([
     db
       .select()
       .from(products)
@@ -52,12 +54,15 @@ export async function GET(req) {
       .where(isAdmin ? undefined : eq(products.active, true)),
   ]);
 
-  return json({
-    rows,
-    collections: colRows.filter((c) => c.collection).map((c) => ({ name: c.collection, n: c.n })),
-    kinds: kindRows.map((k) => k.kind).filter(Boolean),
-    role: user.role,
-  });
+    return json({
+      rows,
+      collections: colRows.filter((c) => c.collection).map((c) => ({ name: c.collection, n: c.n })),
+      kinds: kindRows.map((k) => k.kind).filter(Boolean),
+      role: user.role,
+    });
+  } catch (e) {
+    return json({ error: String(e?.message || e) }, 500);
+  }
 }
 
 export async function PUT(req) {

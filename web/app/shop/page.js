@@ -45,7 +45,9 @@ export default function ShopPage() {
       if (f.kind) p.set("kind", f.kind);
       if (f.q) p.set("q", f.q);
       const r = await fetch(`/api/products?${p.toString()}`, { cache: "no-store" });
-      const d = await r.json();
+      const text = await r.text();
+      let d = {};
+      try { d = text ? JSON.parse(text) : {}; } catch { throw new Error("เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง"); }
       if (!r.ok) throw new Error(d.error || "โหลดสินค้าไม่สำเร็จ");
       setRows(d.rows || []);
       setCollections(d.collections || []);
