@@ -105,8 +105,9 @@ export async function PUT(req) {
   const priceNitro = toPrice(body?.priceNitro);
   const imageUrl = body?.imageUrl === undefined ? undefined : (String(body.imageUrl || "").trim().slice(0, 500) || null);
   const videoUrl = body?.videoUrl === undefined ? undefined : (String(body.videoUrl || "").trim().slice(0, 500) || null);
-  if (Number.isNaN(price) || Number.isNaN(priceNitro)) {
-    return json({ error: "ราคาต้องเป็นตัวเลขไม่ติดลบ" }, 400);
+  const stock = body?.stock === undefined ? undefined : (body?.stock === null || body?.stock === "" ? null : (Number.isFinite(Number(body.stock)) ? Math.trunc(Number(body.stock)) : NaN));
+  if (Number.isNaN(price) || Number.isNaN(priceNitro) || Number.isNaN(stock)) {
+    return json({ error: "ราคา/สต็อกต้องเป็นตัวเลขไม่ติดลบ" }, 400);
   }
 
   const db = getDb();
@@ -122,6 +123,7 @@ export async function PUT(req) {
     priceNitro: priceNitro === undefined ? old?.priceNitro ?? null : priceNitro,
     imageUrl: imageUrl === undefined ? old?.imageUrl ?? null : imageUrl,
     videoUrl: videoUrl === undefined ? old?.videoUrl ?? null : videoUrl,
+    stock: stock === undefined ? old?.stock ?? null : stock,
     active: body?.active === undefined ? old?.active ?? true : !!body.active,
     updatedBy: user.email,
     updatedAt: new Date(),
@@ -141,6 +143,7 @@ export async function PUT(req) {
         priceNitro: row.priceNitro,
         imageUrl: row.imageUrl,
         videoUrl: row.videoUrl,
+        stock: row.stock,
         active: row.active,
         updatedBy: row.updatedBy,
         updatedAt: row.updatedAt,

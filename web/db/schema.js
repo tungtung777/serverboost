@@ -168,6 +168,7 @@ export const products = pgTable(
     priceNitro: numeric("price_nitro", { precision: 10, scale: 2 }),
     imageUrl: text("image_url"),
     videoUrl: text("video_url"),
+    stock: integer("stock"),
     active: boolean("active").default(true).notNull(),
     updatedBy: text("updated_by"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

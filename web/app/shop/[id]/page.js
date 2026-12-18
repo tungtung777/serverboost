@@ -21,6 +21,10 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+  const [reviews, setReviews] = useState([]);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -32,6 +36,10 @@ export default function ProductDetailPage() {
         if (d.row) {
           setProduct(d.row);
           setRole(d.role || "");
+          fetch(`/api/reviews?productId=${encodeURIComponent(d.row.id)}`, { cache: "no-store" })
+            .then((r) => r.json())
+            .then((dd) => setReviews(dd.rows || []))
+            .catch(() => {});
           // load related by collection
           const col = d.row.collection;
           if (col) {
@@ -129,6 +137,54 @@ export default function ProductDetailPage() {
             </div>
           )}
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 14 }}>
+        <div className="card-title"><strong>⭐ รีวิวสินค้า</strong></div>
+        {!reviews.length ? (
+          <div className="empty">ยังไม่มีรีวิว</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {reviews.map((r) => (
+              <div key={r.id} style={{ borderBottom: "1px solid var(--border-soft)", paddingBottom: 8 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{r.user_name || "ผู้ใช้"} <span style={{ color: "#d9a400" }}>{"★".repeat(Number(r.rating) || 0)}</span></div>
+                {r.comment && <div className="muted" style={{ marginTop: 4 }}>{r.comment}</div>}
+                <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>{r.created_at ? new Date(r.created_at).toLocaleString("th-TH") : ""}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        <form style={{ marginTop: 14 }} onSubmit={async (e) => {
+          e.preventDefault();
+          setReviewBusy(true);
+          try {
+            const r = await fetch("/api/reviews", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ productId: product.id, rating, comment }),
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d.error || "ส่งรีวิวไม่สำเร็จ");
+            setComment("");
+            const rr = await fetch(`/api/reviews?productId=${encodeURIComponent(product.id)}`, { cache: "no-store" });
+            const dd = await rr.json();
+            setReviews(dd.rows || []);
+          } catch (e2) {
+            alert(e2.message);
+          } finally {
+            setReviewBusy(false);
+          }
+        }}>
+          <label>ให้คะแนน</label>
+          <select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
+            {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ดาว</option>)}
+          </select>
+          <label>ความคิดเห็น (ไม่บังคับ)</label>
+          <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
+          <button type="submit" disabled={reviewBusy} className="btn btn-sm" style={{ width: "auto", minWidth: 120 }}>
+            {reviewBusy ? "กำลังส่ง..." : "ส่งรีวิว"}
+          </button>
+        </form>
       </div>
 
       {related.length > 0 && (

@@ -11,6 +11,10 @@ export default function CheckoutPage() {
   const [mounted, setMounted] = useState(false);
   const [me, setMe] = useState(null);
   const [method, setMethod] = useState("bank");
+  const [couponCode, setCouponCode] = useState("");
+  const [coupon, setCoupon] = useState(null);
+  const [couponErr, setCouponErr] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
@@ -53,6 +57,7 @@ export default function CheckoutPage() {
             imageUrl: it.imageUrl,
           })),
           paymentMethod: method,
+          couponCode: coupon?.code || couponCode.trim() || null,
         }),
       });
       const d = await r.json();
@@ -67,9 +72,29 @@ export default function CheckoutPage() {
     }
   }
 
-  if (!mounted) return <div className="empty">กำลังโหลด...</div>;
-
   const total = cartTotal(items);
+
+  async function applyCoupon() {
+    setCouponErr("");
+    setCoupon(null);
+    const code = couponCode.trim();
+    if (!code) return;
+    setCouponBusy(true);
+    try {
+      const r = await fetch(`/api/coupons?code=${encodeURIComponent(code)}&amount=${total}`, { cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok || !d.valid) throw new Error(d.error || "คูปองไม่ถูกต้อง");
+      setCoupon(d);
+    } catch (e) {
+      setCouponErr(e.message);
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
+  const finalTotal = coupon ? Math.max(0, total - (coupon.discount || 0)) : total;
+
+  if (!mounted) return <div className="empty">กำลังโหลด...</div>;
 
   return (
     <>
@@ -134,7 +159,23 @@ export default function CheckoutPage() {
               <div style={{ fontSize: 20, fontWeight: 800, color: "var(--accent-deep)" }}>
                 {total.toLocaleString("th-TH")} ฿
               </div>
+              {coupon && (
+                <div className="muted" style={{ color: "var(--ok)" }}>
+                  คูปอง {coupon.code}: ลด {coupon.discount.toLocaleString("th-TH")} ฿ → {finalTotal.toLocaleString("th-TH")} ฿
+                </div>
+              )}
             </div>
+          </div>
+
+          <div style={{ marginTop: 12 }}>
+            <label>คูปอง (ไม่บังคับ)</label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input value={couponCode} onChange={(e) => setCouponCode(e.target.value)} placeholder="ใส่โค้ด" />
+              <button type="button" className="btn btn-sm" style={{ width: "auto" }} onClick={applyCoupon} disabled={couponBusy}>
+                {couponBusy ? "กำลังตรวจสอบ..." : "ใช้คูปอง"}
+              </button>
+            </div>
+            {couponErr && <p className="error" style={{ marginTop: 6 }}>⚠️ {couponErr}</p>}
           </div>
 
           <div style={{ marginTop: 14 }}>

@@ -1,4 +1,4 @@
-import { and, or, ilike, desc, eq, count, inArray } from "drizzle-orm";
+import { and, or, ilike, desc, eq, count, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { orders, products } from "@/db/schema";
 import { getSessionUser, json } from "@/lib/session";
@@ -34,13 +34,45 @@ export async function POST(req) {
     const p = map.get(id);
     if (!p) return json({ error: `ไม่พบสินค้า ${id}` }, 400);
     const qty = Math.max(1, Number(it?.qty) || 1);
+    if (p.stock !== null && p.stock !== undefined && Number(p.stock) < qty) {
+      return json({ error: `สินค้า "${p.name}" มีสต็อกไม่พอ (เหลือ ${p.stock})` }, 400);
+    }
     const price = Number(p.price) || 0;
     amount += price * qty;
     resolved.push({ id, name: p.name, price, qty, imageUrl: p.imageUrl || p.videoUrl || null });
   }
 
+  // decrement stock
+  for (const r of resolved) {
+    const p = map.get(r.id);
+    if (p.stock !== null && p.stock !== undefined) {
+      await db.update(products).set({ stock: Number(p.stock) - r.qty, updatedAt: new Date() }).where(eq(products.id, r.id));
+    }
+  }
+
   const { randomUUID } = await import("node:crypto");
   const id = `WEB-${Date.now()}-${randomUUID().slice(0, 8)}`;
+  // coupon
+  let discount = 0;
+  let couponCode = null;
+  const codeRaw = String(body?.couponCode || "").trim().toUpperCase();
+  if (codeRaw) {
+    const cRows = await db.execute(sql`SELECT * FROM coupons WHERE code = ${codeRaw} LIMIT 1`);
+    const cList = cRows?.rows || cRows || [];
+    const c = cList[0];
+    if (!c) return json({ error: "ไม่พบคูปอง" }, 400);
+    if (!c.active) return json({ error: "คูปองถูกปิดใช้งาน" }, 400);
+    if (c.expires_at && new Date(c.expires_at) < new Date()) return json({ error: "คูปองหมดอายุ" }, 400);
+    if (c.max_uses !== null && Number(c.used_count) >= Number(c.max_uses)) return json({ error: "คูปองใช้ครบแล้ว" }, 400);
+    if (c.min_amount !== null && amount < Number(c.min_amount)) return json({ error: `ยอดขั้นต่ำ ${Number(c.min_amount).toLocaleString("th-TH")} ฿` }, 400);
+    if (c.type === "percent") discount = (amount * Number(c.value)) / 100;
+    else discount = Number(c.value);
+    if (discount > amount) discount = amount;
+    couponCode = c.code;
+    await db.execute(sql`UPDATE coupons SET used_count = used_count + 1 WHERE code = ${c.code}`);
+  }
+
+  const finalAmount = Math.max(0, amount - discount);
   const title = resolved.length === 1 ? resolved[0].name : `สั่งซื้อ ${resolved.length} รายการ`;
 
   await db.insert(orders).values({
@@ -50,11 +82,25 @@ export async function POST(req) {
     title,
     customerId: String(user.discordId || user.id).trim(),
     customerName: user.name || user.email,
-    amount: amount.toFixed(2),
-    payload: { items: resolved, paymentMethod: body?.paymentMethod || "bank" },
+    amount: finalAmount.toFixed(2),
+    payload: { items: resolved, paymentMethod: body?.paymentMethod || "bank", couponCode, discount },
   });
 
-  return json({ ok: true, id });
+  // Discord webhook notification (best-effort)
+  const webhook = process.env.DISCORD_WEBHOOK_URL;
+  if (webhook) {
+    try {
+      await fetch(webhook, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: `🛒 ออเดอร์ใหม่จากเว็บ: ${title} — ${finalAmount.toFixed(2)} ฿ (${user.name || user.email})`,
+        }),
+      });
+    } catch {}
+  }
+
+  return json({ ok: true, id, discount });
 }
 
 export async function GET(req) {

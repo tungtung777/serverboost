@@ -12,6 +12,7 @@ const GROUPS = [
       { href: "/", label: "ภาพรวม", ico: "📊", roles: ["admin", "staff", "customer"] },
       { href: "/shop", label: "ร้านค้า", ico: "🛍️", roles: ["admin", "staff", "customer"] },
       { href: "/cart", label: "ตะกร้า", ico: "🛒", roles: ["admin", "staff", "customer"] },
+      { href: "/wishlist", label: "รายการโปรด", ico: "♥", roles: ["admin", "staff", "customer"] },
       { href: "/orders", label: "ออเดอร์", customerLabel: "ออเดอร์ของฉัน", ico: "🧾", roles: ["admin", "staff", "customer"] },
     ],
   },
@@ -22,13 +23,17 @@ const GROUPS = [
       { href: "/costs", label: "ต้นทุน SKU", ico: "🏷️", roles: ["admin", "staff"] },
       { href: "/settings", label: "ตั้งค่าต้นทุน", ico: "⚙️", roles: ["admin", "staff"] },
       { href: "/banners", label: "แบนเนอร์", ico: "🖼️", roles: ["admin"] },
+      { href: "/coupons", label: "คูปอง", ico: "🎟️", roles: ["admin"] },
       { href: "/users", label: "ผู้ใช้ & สิทธิ์", ico: "👥", roles: ["admin"] },
       { href: "/audit", label: "ประวัติการแก้ไข", ico: "🕘", roles: ["admin"] },
     ],
   },
   {
     title: "บัญชี",
-    items: [{ href: "/account", label: "บัญชีของฉัน", ico: "🙋", roles: ["admin", "staff", "customer"] }],
+    items: [
+      { href: "/account", label: "บัญชีของฉัน", ico: "🙋", roles: ["admin", "staff", "customer"] },
+      { href: "/support", label: "ซัพพอร์ต", ico: "💬", roles: ["admin", "staff", "customer"] },
+    ],
   },
 ];
 

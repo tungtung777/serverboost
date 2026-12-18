@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import BannerView from "../banner-view";
 import { addToCart } from "@/lib/cart";
+import { toggleWishlist, readWishlist } from "@/lib/wishlist";
 
 const KIND_ICON = {
   กรอบรูป: "🖼️",
@@ -22,7 +23,7 @@ function fmtBaht(v) {
   return `${n.toLocaleString("th-TH", { maximumFractionDigits: 0 })} ฿`;
 }
 
-const EMPTY_FORM = { id: "", sku: "", name: "", collection: "", kind: "", price: "", priceNitro: "", imageUrl: "", videoUrl: "", active: true };
+const EMPTY_FORM = { id: "", sku: "", name: "", collection: "", kind: "", price: "", priceNitro: "", imageUrl: "", videoUrl: "", stock: "", active: true };
 
 export default function ShopPage() {
   const [rows, setRows] = useState([]);
@@ -39,6 +40,7 @@ export default function ShopPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
+  const [wishIds, setWishIds] = useState(new Set());
 
   const load = useCallback(async (f = {}) => {
     setLoading(true);
@@ -70,6 +72,13 @@ export default function ShopPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collection, kind, sort]);
 
+  useEffect(() => {
+    const update = () => setWishIds(new Set(readWishlist().map((x) => x.id)));
+    update();
+    window.addEventListener("sb_wishlist_change", update);
+    return () => window.removeEventListener("sb_wishlist_change", update);
+  }, []);
+
   const isAdmin = role === "admin";
 
   function openEdit(r) {
@@ -85,6 +94,7 @@ export default function ShopPage() {
       priceNitro: r.priceNitro ?? "",
       imageUrl: r.imageUrl ?? "",
       videoUrl: r.videoUrl ?? "",
+      stock: r.stock ?? "",
       active: !!r.active,
     });
     setFormOpen(true);
@@ -112,6 +122,7 @@ export default function ShopPage() {
           ...form,
           price: form.price === "" ? null : Number(form.price),
           priceNitro: form.priceNitro === "" ? null : Number(form.priceNitro),
+          stock: form.stock === "" ? null : Number(form.stock),
           imageUrl: form.imageUrl,
           videoUrl: form.videoUrl,
         }),
@@ -224,6 +235,8 @@ export default function ShopPage() {
               <input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://..." />
               <label>URL วิดีโอ (mp4/webm) — ไม่บังคับ</label>
               <input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="https://..." />
+              <label>สต็อก (ว่าง = ไม่จำกัด)</label>
+              <input type="number" min="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
               <label className="check">
                 <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
                 เปิดขาย (แสดงให้ลูกค้าเห็น)
@@ -315,6 +328,14 @@ export default function ShopPage() {
               return (
                 <div className={`product-card${!p.active ? " off" : ""}`} key={p.id}>
                   <div className="product-thumb">
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleWishlist(p); }}
+                      style={{ position: "absolute", top: 8, right: 8, width: 34, height: 34, borderRadius: "50%", border: "none", background: "rgba(255,255,255,0.9)", color: wishIds.has(p.id) ? "#e2586e" : "#7591b8", fontSize: 16, cursor: "pointer", zIndex: 2, boxShadow: "0 2px 6px rgba(0,0,0,0.15)" }}
+                      aria-label="wishlist"
+                    >
+                      {wishIds.has(p.id) ? "♥" : "♡"}
+                    </button>
                     {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
                       <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : p.videoUrl || p.imageUrl ? (
@@ -335,6 +356,11 @@ export default function ShopPage() {
                       {p.kind || "สินค้า"}
                       {!p.active && " · ซ่อนอยู่"}
                     </div>
+                    {p.stock !== null && p.stock !== undefined && (
+                      <div className="product-meta" style={{ color: p.stock === 0 ? "#e2586e" : "var(--muted)" }}>
+                        {p.stock === 0 ? "หมด" : `เหลือ ${p.stock}`}
+                      </div>
+                    )}
                     <Link href={`/shop/${p.id}`} className="muted" style={{ fontSize: 12 }}>
                       ดูรายละเอียด →
                     </Link>
