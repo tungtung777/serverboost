@@ -22,6 +22,7 @@ export async function GET(req) {
   const q = (sp.get("q") || "").trim();
   const collection = (sp.get("collection") || "").trim();
   const kind = (sp.get("kind") || "").trim();
+  const sort = (sp.get("sort") || "newest").trim();
 
   const conds = [];
   if (!isAdmin) conds.push(eq(products.active, true));
@@ -40,7 +41,12 @@ export async function GET(req) {
       .select()
       .from(products)
       .where(conds.length ? and(...conds) : undefined)
-      .orderBy(sql`${products.id}::bigint desc`)
+      .orderBy(
+        sort === "price_asc" ? products.price :
+        sort === "price_desc" ? sql`${products.price} desc` :
+        sort === "name" ? products.name :
+        sql`${products.id}::bigint desc`
+      )
       .limit(300),
     db
       .select({ collection: products.collection, n: sql`count(*)::int` })

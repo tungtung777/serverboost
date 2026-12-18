@@ -56,6 +56,13 @@ export default async function HomePage() {
       .filter((o) => !BAD_STATUS.includes(String(o.status)))
       .reduce((a, o) => a + (Number(o.amount) || 0), 0);
 
+    const newProducts = await db
+      .select()
+      .from(products)
+      .where(eq(products.active, true))
+      .orderBy(sql`${products.id}::bigint desc`)
+      .limit(8);
+
     return (
       <>
         <div className="banner">
@@ -103,6 +110,38 @@ export default async function HomePage() {
             <div className="value">{fmtBaht(spent)}</div>
             <div className="hint">ไม่รวมรายการยกเลิก</div>
           </div>
+        </div>
+
+        <div className="card">
+          <div className="card-title">
+            <strong>✨ สินค้ามาใหม่</strong>
+            <Link className="btn btn-sm btn-ghost" href="/shop">
+              ดูทั้งหมด
+            </Link>
+          </div>
+          {!newProducts.length ? (
+            <div className="empty">ยังไม่มีสินค้า</div>
+          ) : (
+            <div className="product-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
+              {newProducts.map((p) => (
+                <Link key={p.id} href={`/shop/${p.id}`} className="product-card">
+                  <div className="product-thumb" style={{ height: 120, fontSize: 36 }}>
+                    {p.videoUrl || p.imageUrl ? (
+                      <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      "🎁"
+                    )}
+                  </div>
+                  <div className="product-body">
+                    <div className="product-name" style={{ fontSize: 12.5 }}>{p.name}</div>
+                    <div className="product-price">
+                      <span className="now" style={{ fontSize: 14 }}>{p.price ? `${Number(p.price).toLocaleString("th-TH")} ฿` : "สอบถามราคา"}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="card">

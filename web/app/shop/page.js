@@ -30,6 +30,7 @@ export default function ShopPage() {
   const [role, setRole] = useState("");
   const [collection, setCollection] = useState("");
   const [kind, setKind] = useState("");
+  const [sort, setSort] = useState("newest");
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
@@ -45,6 +46,7 @@ export default function ShopPage() {
       const p = new URLSearchParams();
       if (f.collection) p.set("collection", f.collection);
       if (f.kind) p.set("kind", f.kind);
+      if (f.sort) p.set("sort", f.sort);
       if (f.q) p.set("q", f.q);
       const r = await fetch(`/api/products?${p.toString()}`, { cache: "no-store" });
       const text = await r.text();
@@ -63,9 +65,9 @@ export default function ShopPage() {
   }, []);
 
   useEffect(() => {
-    load({ collection, kind, q });
+    load({ collection, kind, sort, q });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collection, kind]);
+  }, [collection, kind, sort]);
 
   const isAdmin = role === "admin";
 
@@ -258,6 +260,12 @@ export default function ShopPage() {
               <option key={k} value={k}>{k}</option>
             ))}
           </select>
+          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="newest">ใหม่ล่าสุด</option>
+            <option value="price_asc">ราคา: ต่ำ → สูง</option>
+            <option value="price_desc">ราคา: สูง → ต่ำ</option>
+            <option value="name">ชื่อ A-Z</option>
+          </select>
         </div>
         {collections.length > 0 && (
           <>
@@ -325,6 +333,9 @@ export default function ShopPage() {
                       {p.kind || "สินค้า"}
                       {!p.active && " · ซ่อนอยู่"}
                     </div>
+                    <Link href={`/shop/${p.id}`} className="muted" style={{ fontSize: 12 }}>
+                      ดูรายละเอียด →
+                    </Link>
                     <div className="product-price">
                       <span className="now">{price || "สอบถามราคา"}</span>
                       {priceNitro && <span className="old">Nitro {priceNitro}</span>}
