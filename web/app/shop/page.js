@@ -296,10 +296,10 @@ export default function ShopPage() {
               return (
                 <div className={`product-card${!p.active ? " off" : ""}`} key={p.id}>
                   <div className="product-thumb">
-                    {p.videoUrl ? (
+                    {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
                       <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : p.imageUrl ? (
-                      <img src={p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : p.videoUrl || p.imageUrl ? (
+                      <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : (
                       iconOf(p.kind)
                     )}
