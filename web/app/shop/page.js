@@ -5,7 +5,7 @@ import Link from "next/link";
 import BannerView from "../banner-view";
 import { addToCart } from "@/lib/cart";
 import { toggleWishlist, readWishlist } from "@/lib/wishlist";
-import { stockInfo } from "@/lib/product-badges";
+import { stockInfo, productMedia } from "@/lib/product-badges";
 
 function fallbackLabel(kind) {
   return kind || "สินค้า";
@@ -231,11 +231,11 @@ export default function ShopPage() {
                         {st && <span className={st.cls}>{st.text}</span>}
                       </div>
                     )}
-                    {p.videoUrl || p.imageUrl ? (
-                      <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : (
-                      <span className="thumb-fallback">{fallbackLabel(p.kind)}</span>
-                    )}
+                    {(() => {
+                      const md = productMedia(p);
+                      if (!md) return <span className="thumb-fallback">{fallbackLabel(p.kind)}</span>;
+                      return <img src={md.poster || md.src} alt={p.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />;
+                    })()}
                   </div>
                   <div className="product-body">
                     <div className="product-name">{p.name}</div>
@@ -400,13 +400,15 @@ export default function ShopPage() {
                         </div>
                       ) : null;
                     })()}
-                    {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
-                      <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : p.videoUrl || p.imageUrl ? (
-                      <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : (
-                      <span className="thumb-fallback">{fallbackLabel(p.kind)}</span>
-                    )}
+                    {(() => {
+                      const md = productMedia(p);
+                      if (!md) return <span className="thumb-fallback">{fallbackLabel(p.kind)}</span>;
+                      return md.type === "video" ? (
+                        <video src={md.src} poster={md.poster} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        <img src={md.src} alt={p.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      );
+                    })()}
                   </div>
                   <div className="product-body">
                     <div className="product-name">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { addToCart } from "@/lib/cart";
+import { productMedia } from "@/lib/product-badges";
 
 function fmtBaht(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -66,7 +67,7 @@ export default function ProductDetailPage() {
 
   const price = fmtBaht(product.price);
   const priceNitro = fmtBaht(product.priceNitro);
-  const isVideo = product.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(product.videoUrl);
+  const media = productMedia(product);
 
   return (
     <>
@@ -85,10 +86,12 @@ export default function ProductDetailPage() {
       <div className="grid2">
         <div className="card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="product-thumb" style={{ height: 320, fontSize: 72 }}>
-            {product.videoUrl && isVideo ? (
-              <video src={product.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            ) : product.videoUrl || product.imageUrl ? (
-              <img src={product.videoUrl || product.imageUrl} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            {media ? (
+              media.type === "video" ? (
+                <video src={media.src} poster={media.poster} autoPlay muted loop playsInline controls={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              ) : (
+                <img src={media.src} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              )
             ) : (
               <span className="thumb-fallback">{product.kind || "สินค้า"}</span>
             )}
@@ -201,11 +204,15 @@ export default function ProductDetailPage() {
               return (
                 <Link key={p.id} href={`/shop/${p.id}`} className="product-card">
                   <div className="product-thumb" style={{ height: 120 }}>
-                    {p.videoUrl || p.imageUrl ? (
-                      <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : (
-                      <span className="thumb-fallback">{p.kind || "สินค้า"}</span>
-                    )}
+                    {(() => {
+                      const md = productMedia(p);
+                      if (!md) return <span className="thumb-fallback">{p.kind || "สินค้า"}</span>;
+                      return md.type === "video" ? (
+                        <video src={md.src} poster={md.poster} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        <img src={md.src} alt={p.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      );
+                    })()}
                   </div>
                   <div className="product-body">
                     <div className="product-name">{p.name}</div>

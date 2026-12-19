@@ -7,7 +7,7 @@ import { getAuth } from "@/lib/auth";
 import { getDb } from "@/db";
 import { jobs, orders as ordersTable, products, user as userTable } from "@/db/schema";
 import { getFeaturedReviews } from "@/lib/featured-reviews";
-import { stockInfo, isNewProduct } from "@/lib/product-badges";
+import { stockInfo, isNewProduct, productMedia } from "@/lib/product-badges";
 import Faq from "./faq";
 
 export const dynamic = "force-dynamic";
@@ -161,13 +161,15 @@ export default async function HomePage() {
                           {st && <span className={st.cls}>{st.text}</span>}
                         </div>
                       )}
-                      {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
-                        <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      ) : p.videoUrl || p.imageUrl ? (
-                        <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      ) : (
-                        <span className="thumb-fallback">สินค้า</span>
-                      )}
+                      {(() => {
+                        const md = productMedia(p);
+                        if (!md) return <span className="thumb-fallback">สินค้า</span>;
+                        return md.type === "video" ? (
+                          <video src={md.src} poster={md.poster} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        ) : (
+                          <img src={md.src} alt={p.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        );
+                      })()}
                     </div>
                     <div className="product-body">
                       <div className="product-name">{p.name}</div>

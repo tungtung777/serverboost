@@ -10,6 +10,18 @@ export function stockInfo(stock) {
   return { text: "มีสินค้าพร้อมส่ง", cls: "stock-badge in", canBuy: true };
 }
 
+// เลือกสื่อที่จะแสดงบนการ์ดสินค้า: วิดีโอ (มี poster เป็นรูปนิ่ง) หรือรูปภาพ
+// URL วิดีโอของ Discord บางอันไม่มีนามสกุลไฟล์ (เช่น .../bundle-fg-video/...) จึงตรวจจากคำว่า video ด้วย
+export function productMedia(p) {
+  const videoUrl = String(p?.videoUrl || "").trim();
+  const imageUrl = String(p?.imageUrl || "").trim();
+  const isVideoUrl = (u) => /\.(mp4|webm|mov|ogg)(\?|$)/i.test(u) || /\/video\/|-video\//i.test(u);
+  if (videoUrl && isVideoUrl(videoUrl)) return { type: "video", src: videoUrl, poster: imageUrl || undefined };
+  const img = imageUrl || videoUrl;
+  if (img) return { type: "image", src: img };
+  return null;
+}
+
 // ป้าย "ใหม่" จาก timestamp ของ Discord snowflake (30 วันล่าสุด)
 export function isNewProduct(id) {
   try {
