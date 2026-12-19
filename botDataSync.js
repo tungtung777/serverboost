@@ -36,11 +36,20 @@ function collectCatalog(items) {
         const sku = str(f.sku || f.productId || '', 200);
         if (!sku) continue;
         const units = f.kind === 'Bundles' ? Math.max(1, Math.trunc(Number(f.bundle)) || 1) : 1;
+        const image = f.image || f.fallbackImage || f.imageUrl
+            || (f.asset ? `https://cdn.discordapp.com/avatar-decoration-presets/${f.asset}.png` : null);
+        const video = f.video || f.videoUrl || null;
         out.set(sku, {
             skuId: sku,
+            productId: str(f.productId || f.id || '', 200) || null,
             name: str(f.name, 300),
             collectionId: str(f.collection || '', 200) || null,
             units,
+            kind: str(f.kind || '', 80) || null,
+            price: toNum(f.price),
+            priceNitro: toNum(f.priceNitro),
+            imageUrl: image ? str(image, 500) : null,
+            videoUrl: video ? str(video, 500) : null,
         });
     }
     return [...out.values()];

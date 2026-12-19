@@ -69,23 +69,23 @@ function gradientHeader() {
 }
 
 /** การ์ด 1 ใบ: bg_static + fg_static ครอบมุมมน */
-async function makeCard(shot) {
+async function makeCard(shot, cw = CARD_W, ch = CARD_H) {
     let base;
     if (shot.bg) {
-        try { base = await sharp(await fetchAsset(shot.bg)).resize(CARD_W, CARD_H, { fit: 'cover' }).png().toBuffer(); } catch (_) { base = null; }
+        try { base = await sharp(await fetchAsset(shot.bg)).resize(cw, ch, { fit: 'cover' }).png().toBuffer(); } catch (_) { base = null; }
     }
     if (!base) {
-        base = await sharp({ create: { width: CARD_W, height: CARD_H, channels: 4, background: { r: 26, g: 28, b: 34, alpha: 1 } } }).png().toBuffer();
+        base = await sharp({ create: { width: cw, height: ch, channels: 4, background: { r: 26, g: 28, b: 34, alpha: 1 } } }).png().toBuffer();
     }
     const layers = [];
     if (shot.fg) {
         try {
-            const fg = await sharp(await fetchAsset(shot.fg)).resize(CARD_W, CARD_H, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+            const fg = await sharp(await fetchAsset(shot.fg)).resize(cw, ch, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
             layers.push({ input: fg, left: 0, top: 0 });
         } catch (e) { console.error('[ประกาศ] รูปบันเดิลโหลดไม่ได้:', e.message); }
     }
     const merged = await sharp(base).composite(layers).png().toBuffer();
-    const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}"><rect width="${CARD_W}" height="${CARD_H}" rx="18" fill="#fff"/></svg>`);
+    const mask = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}"><rect width="${cw}" height="${ch}" rx="18" fill="#fff"/></svg>`);
     return sharp(merged).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
 }
 
@@ -101,8 +101,14 @@ async function makeCard(shot) {
  */
 async function renderCollectionImage({ collectionName = '', bannerUrl = null, logoUrl = null, cards = [], inviteUrl = '', maxCards = 60 } = {}) {
     const shown = (cards || []).slice(0, maxCards);
-    const rows = Math.max(1, Math.ceil(shown.length / COLS));
-    const gridH = shown.length ? rows * CARD_H + (rows - 1) * GAP : 0;
+    // ปรับจำนวนคอลัมน์ตามจำนวนการ์ด: 1 ใบ = ใบใหญ่กลางภาพ, 2 ใบ = 2 คอลัมน์, 3+ ใบ = 3 คอลัมน์
+    const cols = shown.length <= 1 ? 1 : shown.length === 2 ? 2 : COLS;
+    const cardW = Math.floor((W - PAD_X * 2 - GAP * (cols - 1)) / cols);
+    const cardH = Math.round(cardW / 2);
+    const rows = Math.max(1, Math.ceil(shown.length / cols));
+    const rowsArr = [];
+    for (let i = 0; i < shown.length; i += cols) rowsArr.push(shown.slice(i, i + cols));
+    const gridH = shown.length ? rows * cardH + (rows - 1) * GAP : 0;
     const footerH = 64;
     const H = HEADER_H + 28 + gridH + (gridH ? 28 : 12) + footerH + 30;
 
@@ -155,10 +161,14 @@ async function renderCollectionImage({ collectionName = '', bannerUrl = null, lo
 
     // ── การ์ดบันเดิล ──
     const gridTop = HEADER_H + 28;
-    for (let i = 0; i < shown.length; i++) {
-        const r = Math.floor(i / COLS), c = i % COLS;
-        const card = await makeCard(shown[i]);
-        layers.push({ input: card, left: PAD_X + c * (CARD_W + GAP), top: gridTop + r * (CARD_H + GAP) });
+    for (let r = 0; r < rowsArr.length; r++) {
+        const rowItems = rowsArr[r];
+        const rowW = rowItems.length * cardW + (rowItems.length - 1) * GAP;
+        const startX = Math.floor((W - rowW) / 2);
+        for (let c = 0; c < rowItems.length; c++) {
+            const card = await makeCard(rowItems[c], cardW, cardH);
+            layers.push({ input: card, left: startX + c * (cardW + GAP), top: gridTop + r * (cardH + GAP) });
+        }
     }
 
     // ── แถบลิงก์เชิญด้านล่าง ──

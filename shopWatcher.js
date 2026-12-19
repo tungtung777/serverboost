@@ -45,8 +45,16 @@ function toItem(prod, col) {
         });
     }
 
-    if (type === 1000) item.image = sku0.preview_asset_paths?.fg_static || null;
-    else if (type === 1) item.image = meta.item?.thumbnailPreviewSrc || null;
+    const pa = sku0.preview_asset_paths || {};
+    if (type === 1000) {
+        item.image = pa.fg_static || null;
+        item.video = pa.fg_video || null;
+    }
+    else if (type === 1) {
+        item.image = meta.item?.thumbnailPreviewSrc || meta.item?.reducedMotionSrc || null;
+        const eff = Array.isArray(meta.item?.effects) ? meta.item.effects[0] : null;
+        item.video = eff?.src || null;
+    }
     else if (type === 0 && meta.item?.asset) {
         item.asset = meta.item.asset;
         item.fallbackImage = `https://cdn.discordapp.com/avatar-decoration-presets/${meta.item.asset}.png`;

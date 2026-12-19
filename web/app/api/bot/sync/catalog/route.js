@@ -21,22 +21,41 @@ export async function POST(req) {
   if (raw.length > 500) return json({ error: "ส่งได้ครั้งละไม่เกิน 500 รายการ" }, 400);
 
   const rows = [];
+  const prodRows = [];
   const seen = new Set();
   for (const it of raw) {
     const skuId = String(it?.skuId || "").trim().slice(0, 200);
     if (!skuId || seen.has(skuId)) continue;
     seen.add(skuId);
     const unitsRaw = Number(it?.units);
+    const name = String(it?.name || "").trim().slice(0, 300) || null;
     rows.push({
       skuId,
-      name: String(it?.name || "").trim().slice(0, 300) || null,
+      name,
       collectionId: String(it?.collectionId || "").trim().slice(0, 200) || null,
       units: Number.isInteger(unitsRaw) && unitsRaw >= 1 ? Math.min(unitsRaw, 1000) : 1,
     });
+    const productId = String(it?.productId || "").trim().slice(0, 200);
+    if (productId && name) {
+      const price = it?.price === null || it?.price === undefined || it?.price === "" ? null : Number(it.price);
+      const priceNitro = it?.priceNitro === null || it?.priceNitro === undefined || it?.priceNitro === "" ? null : Number(it.priceNitro);
+      prodRows.push({
+        id: productId,
+        sku: skuId,
+        name,
+        collection: String(it?.collectionId || "").trim().slice(0, 200) || null,
+        kind: String(it?.kind || "").trim().slice(0, 80) || null,
+        price: Number.isFinite(price) ? price : null,
+        price_nitro: Number.isFinite(priceNitro) ? priceNitro : null,
+        image_url: it?.imageUrl ? String(it.imageUrl).slice(0, 500) : null,
+        video_url: it?.videoUrl ? String(it.videoUrl).slice(0, 500) : null,
+      });
+    }
   }
-  if (!rows.length) return json({ ok: true, upserted: 0 });
+  if (!rows.length) return json({ ok: true, upserted: 0, products: 0 });
 
-  await getDb()
+  const db = getDb();
+  await db
     .insert(skuCosts)
     .values(rows)
     .onConflictDoUpdate({
@@ -48,5 +67,30 @@ export async function POST(req) {
       },
     });
 
-  return json({ ok: true, upserted: rows.length });
+  // อัปเดตตารางสินค้าที่แสดงบนเว็บ (เพิ่มสินค้าใหม่ + อัปเดตชื่อ/ราคา/รูป โดยไม่ทับค่า stock/active ที่แอดมินตั้งไว้)
+  let prodUpserted = 0;
+  if (prodRows.length) {
+    const res = await db.execute(sql`
+      INSERT INTO products (id, sku, name, collection, kind, price, price_nitro, image_url, video_url, active, updated_by)
+      SELECT x.id, x.sku, x.name, x.collection, x.kind, x.price, x.price_nitro, x.image_url, x.video_url, true, 'sync'
+      FROM jsonb_to_recordset(${JSON.stringify(prodRows)}::jsonb) AS x(
+        id text, sku text, name text, collection text, kind text,
+        price numeric, price_nitro numeric, image_url text, video_url text
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        sku = EXCLUDED.sku,
+        name = EXCLUDED.name,
+        collection = EXCLUDED.collection,
+        kind = EXCLUDED.kind,
+        price = COALESCE(EXCLUDED.price, products.price),
+        price_nitro = COALESCE(EXCLUDED.price_nitro, products.price_nitro),
+        image_url = COALESCE(NULLIF(products.image_url, ''), EXCLUDED.image_url),
+        video_url = COALESCE(NULLIF(products.video_url, ''), EXCLUDED.video_url),
+        updated_at = now()
+    `);
+    const list = res?.rows || res || [];
+    prodUpserted = list.length || prodRows.length;
+  }
+
+  return json({ ok: true, upserted: rows.length, products: prodUpserted });
 }
