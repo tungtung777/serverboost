@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { addToCart } from "@/lib/cart";
-import { productMedia } from "@/lib/product-badges";
+import { productMedia, sellPrices } from "@/lib/product-badges";
 
 function fmtBaht(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -65,8 +65,10 @@ export default function ProductDetailPage() {
   if (err) return <p className="error">{err}</p>;
   if (!product) return null;
 
-  const price = fmtBaht(product.price);
-  const priceNitro = fmtBaht(product.priceNitro);
+  const sp = sellPrices(product);
+  const price = fmtBaht(sp.main);
+  const priceNitro = fmtBaht(sp.nitro);
+  const priceGift = fmtBaht(sp.gift);
   const media = productMedia(product);
 
   return (
@@ -115,6 +117,7 @@ export default function ProductDetailPage() {
           <div className="product-price" style={{ marginTop: 10 }}>
             <span className="now" style={{ fontSize: 24 }}>{price || "สอบถามราคา"}</span>
             {priceNitro && <span className="old">Nitro {priceNitro}</span>}
+            {priceGift && <span className="old">กิฟต์ {priceGift}</span>}
           </div>
           <div className="btn-row" style={{ marginTop: 14 }}>
             <button
@@ -200,7 +203,7 @@ export default function ProductDetailPage() {
           </div>
           <div className="product-grid">
             {related.map((p) => {
-              const pr = fmtBaht(p.price);
+              const pr = fmtBaht(sellPrices(p).main);
               return (
                 <Link key={p.id} href={`/shop/${p.id}`} className="product-card">
                   <div className="product-thumb" style={{ height: 120 }}>

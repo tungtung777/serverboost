@@ -5,7 +5,7 @@ import Link from "next/link";
 import BannerView from "../banner-view";
 import { addToCart } from "@/lib/cart";
 import { toggleWishlist, readWishlist } from "@/lib/wishlist";
-import { stockInfo, productMedia } from "@/lib/product-badges";
+import { stockInfo, productMedia, sellPrices } from "@/lib/product-badges";
 
 function fallbackLabel(kind) {
   return kind || "สินค้า";
@@ -240,7 +240,7 @@ export default function ShopPage() {
                   <div className="product-body">
                     <div className="product-name">{p.name}</div>
                     <div className="product-price">
-                      <span className="now">{fmtBaht(p.price) || "สอบถามราคา"}</span>
+                      <span className="now">{fmtBaht(sellPrices(p).main) || "สอบถามราคา"}</span>
                     </div>
                   </div>
                 </Link>
@@ -277,9 +277,9 @@ export default function ShopPage() {
                   <option key={k} value={k}>{k}</option>
                 ))}
               </select>
-              <label>ราคาปกติ (บาท)</label>
+              <label>ราคา Discord (ไม่มี Nitro) — ใช้เทียบเรทพาเนล</label>
               <input type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-              <label>ราคาสำหรับผู้มี Nitro (บาท)</label>
+              <label>ราคา Discord (มี Nitro) — ใช้เทียบเรทพาเนล</label>
               <input type="number" min="0" step="0.01" value={form.priceNitro} onChange={(e) => setForm({ ...form, priceNitro: e.target.value })} />
               <label>URL รูป (gif/jpg/png) — ไม่บังคับ</label>
               <input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://..." />
@@ -378,8 +378,10 @@ export default function ShopPage() {
           </div>
           <div className="product-grid">
             {rows.slice(0, visible).map((p) => {
-              const price = fmtBaht(p.price);
-              const priceNitro = fmtBaht(p.priceNitro);
+              const sp = sellPrices(p);
+              const price = fmtBaht(sp.main);
+              const priceNitro = fmtBaht(sp.nitro);
+              const priceGift = fmtBaht(sp.gift);
               return (
                 <div className={`product-card${!p.active ? " off" : ""}`} key={p.id}>
                   <div className="product-thumb">
@@ -425,6 +427,7 @@ export default function ShopPage() {
                     <div className="product-price">
                       <span className="now">{price || "สอบถามราคา"}</span>
                       {priceNitro && <span className="old">Nitro {priceNitro}</span>}
+                      {priceGift && <span className="old">กิฟต์ {priceGift}</span>}
                     </div>
                     <button
                       type="button"

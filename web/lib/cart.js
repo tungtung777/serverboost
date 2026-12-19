@@ -1,5 +1,7 @@
 "use client";
 
+import { sellPrices } from "@/lib/product-badges";
+
 const KEY = "sb_cart";
 
 export function readCart() {
@@ -30,7 +32,7 @@ export function addToCart(product, qty = 1) {
     cart.push({
       id: product.id,
       name: product.name,
-      price: Number(product.price) || 0,
+      price: sellPrices(product).main || 0,
       imageUrl: product.imageUrl || product.videoUrl || "",
       qty: qty > 0 ? qty : 1,
     });

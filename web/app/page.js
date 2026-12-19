@@ -7,7 +7,7 @@ import { getAuth } from "@/lib/auth";
 import { getDb } from "@/db";
 import { jobs, orders as ordersTable, products, user as userTable } from "@/db/schema";
 import { getFeaturedReviews } from "@/lib/featured-reviews";
-import { stockInfo, isNewProduct, productMedia } from "@/lib/product-badges";
+import { stockInfo, isNewProduct, productMedia, sellPrices } from "@/lib/product-badges";
 import Faq from "./faq";
 
 export const dynamic = "force-dynamic";
@@ -175,7 +175,7 @@ export default async function HomePage() {
                       <div className="product-name">{p.name}</div>
                       <div className="product-meta">{p.collection || "—"}</div>
                       <div className="product-price">
-                        <span className="now">{p.price ? `${Number(p.price).toLocaleString("th-TH")} ฿` : "สอบถามราคา"}</span>
+                        <span className="now">{sellPrices(p).main ? `${Number(sellPrices(p).main).toLocaleString("th-TH")} ฿` : "สอบถามราคา"}</span>
                       </div>
                       <span className="btn btn-sm" style={{ marginTop: 8, width: "100%", pointerEvents: "none" }}>
                         {st && !st.canBuy ? "สินค้าหมด" : "ซื้อสินค้า"}

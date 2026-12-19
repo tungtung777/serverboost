@@ -39,6 +39,10 @@ export async function POST(req) {
     if (productId && name) {
       const price = it?.price === null || it?.price === undefined || it?.price === "" ? null : Number(it.price);
       const priceNitro = it?.priceNitro === null || it?.priceNitro === undefined || it?.priceNitro === "" ? null : Number(it.priceNitro);
+      const sellNum = (v) => (v === null || v === undefined || v === "" ? null : (Number(v) > 0 && Number.isFinite(Number(v)) ? Number(v) : null));
+      const priceMail = sellNum(it?.priceMail);
+      const priceMailNitro = sellNum(it?.priceMailNitro);
+      const priceGift = sellNum(it?.priceGift);
       const kind = String(it?.kind || "").trim().slice(0, 80) || null;
       let imageUrl = it?.imageUrl ? String(it.imageUrl).trim().slice(0, 500) : null;
       // ป้ายชื่อ: รูปนิ่งได้จาก sku ตรง ๆ ไม่ต้องพึ่งไฟล์ itemshop ที่ค้างอยู่
@@ -53,6 +57,9 @@ export async function POST(req) {
         kind,
         price: Number.isFinite(price) ? price : null,
         price_nitro: Number.isFinite(priceNitro) ? priceNitro : null,
+        price_mail: priceMail,
+        price_mail_nitro: priceMailNitro,
+        price_gift: priceGift,
         image_url: imageUrl,
         video_url: it?.videoUrl ? String(it.videoUrl).trim().slice(0, 500) : null,
       });
@@ -77,11 +84,12 @@ export async function POST(req) {
   let prodUpserted = 0;
   if (prodRows.length) {
     const res = await db.execute(sql`
-      INSERT INTO products (id, sku, name, collection, kind, price, price_nitro, image_url, video_url, active, updated_by)
-      SELECT x.id, x.sku, x.name, x.collection, x.kind, x.price, x.price_nitro, x.image_url, x.video_url, true, 'sync'
+      INSERT INTO products (id, sku, name, collection, kind, price, price_nitro, price_mail, price_mail_nitro, price_gift, image_url, video_url, active, updated_by)
+      SELECT x.id, x.sku, x.name, x.collection, x.kind, x.price, x.price_nitro, x.price_mail, x.price_mail_nitro, x.price_gift, x.image_url, x.video_url, true, 'sync'
       FROM jsonb_to_recordset(${JSON.stringify(prodRows)}::jsonb) AS x(
         id text, sku text, name text, collection text, kind text,
-        price numeric, price_nitro numeric, image_url text, video_url text
+        price numeric, price_nitro numeric, price_mail numeric, price_mail_nitro numeric, price_gift numeric,
+        image_url text, video_url text
       )
       ON CONFLICT (id) DO UPDATE SET
         sku = EXCLUDED.sku,
@@ -90,6 +98,9 @@ export async function POST(req) {
         kind = EXCLUDED.kind,
         price = COALESCE(EXCLUDED.price, products.price),
         price_nitro = COALESCE(EXCLUDED.price_nitro, products.price_nitro),
+        price_mail = EXCLUDED.price_mail,
+        price_mail_nitro = EXCLUDED.price_mail_nitro,
+        price_gift = EXCLUDED.price_gift,
         image_url = COALESCE(NULLIF(EXCLUDED.image_url, ''), products.image_url),
         video_url = COALESCE(NULLIF(EXCLUDED.video_url, ''), products.video_url),
         updated_at = now()

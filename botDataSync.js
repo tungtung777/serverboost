@@ -29,13 +29,16 @@ const readJson = (file, fallback) => {
 const firstExisting = (...candidates) => candidates.find((p) => p && fs.existsSync(p)) || candidates[candidates.length - 1];
 
 /** รายการสินค้าจาก loadFrames() → แถวสำหรับ sku_costs (ไม่แตะต้นทุนที่แก้ไว้) */
-function collectCatalog(items) {
+function collectCatalog(items, getPrices) {
     const out = new Map();
     for (const f of Array.isArray(items) ? items : []) {
         if (!f || !f.name) continue;
         const sku = str(f.sku || f.productId || '', 200);
         if (!sku) continue;
         const units = f.kind === 'Bundles' ? Math.max(1, Math.trunc(Number(f.bundle)) || 1) : 1;
+        let sell = null;
+        try { sell = typeof getPrices === 'function' ? getPrices(f) : null; } catch (e) { sell = null; }
+        const sellNum = (v) => { const n = toNum(v); return n != null && n > 0 ? n : null; };
         let image = f.image || f.fallbackImage || f.imageUrl
             || (f.asset ? `https://cdn.discordapp.com/avatar-decoration-presets/${f.asset}.png` : null);
         if (!image && f.kind === 'ป้ายชื่อ' && f.sku) image = `https://cdn.discordapp.com/media/v1/collectibles-shop/${f.sku}/static`;
@@ -49,6 +52,9 @@ function collectCatalog(items) {
             kind: str(f.kind || '', 80) || null,
             price: toNum(f.price),
             priceNitro: toNum(f.priceNitro),
+            priceMail: sellNum(sell?.mailNo),
+            priceMailNitro: sellNum(sell?.mailNitro),
+            priceGift: sellNum(sell?.gift),
             imageUrl: image ? str(image, 500) : null,
             videoUrl: video ? str(video, 500) : null,
         });
@@ -151,7 +157,7 @@ function collectOrders(env = process.env) {
     return [...out.values()];
 }
 
-function setupDataSync({ baseUrl, apiKey, getCatalog, env = process.env, log = console.log, ordersEveryMs = ORDERS_EVERY_MS } = {}) {
+function setupDataSync({ baseUrl, apiKey, getCatalog, getPrices, env = process.env, log = console.log, ordersEveryMs = ORDERS_EVERY_MS } = {}) {
     const base = String(baseUrl || '').trim().replace(/\/+$/, '');
     const key = String(apiKey || '').trim();
     if (!base || !key) {
@@ -177,7 +183,7 @@ function setupDataSync({ baseUrl, apiKey, getCatalog, env = process.env, log = c
         if (stopped) return { skipped: true };
         let list = [];
         try { list = typeof getCatalog === 'function' ? getCatalog() : []; } catch (e) { console.error('[data-sync] อ่านแคตตาล็อกไม่ได้:', e.message); }
-        const items = collectCatalog(list);
+        const items = collectCatalog(list, getPrices);
         let upserted = 0;
         for (let i = 0; i < items.length; i += CATALOG_CHUNK) {
             const r = await post('/api/bot/sync/catalog', { items: items.slice(i, i + CATALOG_CHUNK) });

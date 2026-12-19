@@ -622,6 +622,7 @@ const dataSync = setupDataSync({
     baseUrl: process.env.WEB_BASE_URL,
     apiKey: process.env.BOT_API_KEY,
     getCatalog: () => loadFrames(),
+    getPrices: (item) => calcSellPrices(item, item.name, item.bundle || 1),
 });
 
 // ── สะพานรับงานจากเว็บ (job queue): ประกาศคอลแลกชั่น / ทดสอบบอทออนไลน์ / สั่งซิงก์ข้อมูล ──
@@ -4170,6 +4171,8 @@ function saveRates(list, kind = 'mail') {
     const clean = kind === 'gift' ? list : list.map(({ giftPrice, ...r }) => r);   // rates.json ไม่เก็บราคากิฟต์อีกแล้ว
     writeAtomic(rateFileOf(kind), JSON.stringify(clean, null, 2));
     syncRatesToCode(kind, clean);   // แก้ใน /ratepanel แล้วเขียนลงโค้ด (DEFAULT_*_RATES) ให้ตรงกัน
+    // ราคาขายในพาเนลเปลี่ยน → ซิงก์ราคาขึ้นเว็บใหม่ทันที
+    try { if (dataSync && dataSync.pushCatalog) dataSync.pushCatalog().catch(() => {}); } catch {}
 }
 
 /** ข้อความตัวแปรเรทในโค้ด (บล็อก RATES_CODE_BEGIN … RATES_CODE_END) */

@@ -30,8 +30,8 @@ export async function GET(req) {
   if (!isAdmin) conds.push(eq(products.active, true));
   if (collection) conds.push(eq(products.collection, collection));
   if (kind) conds.push(eq(products.kind, kind));
-  if (priceMin !== null && priceMin !== "" && Number.isFinite(Number(priceMin))) conds.push(sql`${products.price} >= ${Number(priceMin)}`);
-  if (priceMax !== null && priceMax !== "" && Number.isFinite(Number(priceMax))) conds.push(sql`${products.price} <= ${Number(priceMax)}`);
+  if (priceMin !== null && priceMin !== "" && Number.isFinite(Number(priceMin))) conds.push(sql`COALESCE(${products.priceMail}, ${products.price}) >= ${Number(priceMin)}`);
+  if (priceMax !== null && priceMax !== "" && Number.isFinite(Number(priceMax))) conds.push(sql`COALESCE(${products.priceMail}, ${products.price}) <= ${Number(priceMax)}`);
   if (q) {
     const tokens = q.split(/\s+/).map((t) => t.trim()).filter(Boolean);
     for (const tok of tokens) {
@@ -54,8 +54,8 @@ export async function GET(req) {
       .from(products)
       .where(conds.length ? and(...conds) : undefined)
       .orderBy(
-        sort === "price_asc" ? products.price :
-        sort === "price_desc" ? sql`${products.price} desc` :
+        sort === "price_asc" ? sql`COALESCE(${products.priceMail}, ${products.price}) asc` :
+        sort === "price_desc" ? sql`COALESCE(${products.priceMail}, ${products.price}) desc` :
         sort === "name" ? products.name :
         sql`${products.id}::bigint desc`
       )

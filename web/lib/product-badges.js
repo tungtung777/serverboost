@@ -31,3 +31,17 @@ export function isNewProduct(id) {
     return false;
   }
 }
+
+// ราคาขายจากเรทพาเนล Discord: เมลพาส (ไม่มี Nitro) / เมลพาส (มี Nitro) / ลิงก์ของขวัญ
+// ถ้ายังไม่มีราคาจากพาเนล ใช้ราคา Discord เดิมเป็นตัวสำรอง
+function numOrNull(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+export function sellPrices(p) {
+  const main = numOrNull(p?.priceMail) ?? numOrNull(p?.price);
+  const nitro = numOrNull(p?.priceMailNitro) ?? numOrNull(p?.priceNitro);
+  const gift = numOrNull(p?.priceGift);
+  return { main, nitro, gift };
+}
