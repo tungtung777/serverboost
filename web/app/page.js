@@ -8,6 +8,7 @@ import { getDb } from "@/db";
 import { jobs, orders as ordersTable, products, user as userTable } from "@/db/schema";
 import { getFeaturedReviews } from "@/lib/featured-reviews";
 import { stockInfo, isNewProduct } from "@/lib/product-badges";
+import Faq from "./faq";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,30 @@ export default async function HomePage() {
             </Link>
           </div>
         )}
+
+        <div className="steps">
+          <div className="step">
+            <span className="step-no">1</span>
+            <div>
+              <strong>เลือกสินค้า</strong>
+              <span className="muted">เลือกจากคอลแลกชั่นหรือสินค้าแนะนำ แล้วใส่ตะกร้า</span>
+            </div>
+          </div>
+          <div className="step">
+            <span className="step-no">2</span>
+            <div>
+              <strong>ชำระเงิน</strong>
+              <span className="muted">ใช้คูปองได้ในหน้าชำระเงิน แล้วยืนยันคำสั่งซื้อ</span>
+            </div>
+          </div>
+          <div className="step">
+            <span className="step-no">3</span>
+            <div>
+              <strong>รับของใน Discord</strong>
+              <span className="muted">ทีมงานและบอทดำเนินการและส่งสินค้าให้คุณ</span>
+            </div>
+          </div>
+        </div>
 
         <div className="stats">
           <div className="stat accent">
@@ -194,6 +219,16 @@ export default async function HomePage() {
               ))}
             </div>
           )}
+        </div>
+
+        <div className="card">
+          <div className="card-title">
+            <strong>คำถามที่พบบ่อย</strong>
+            <Link className="btn btn-sm btn-ghost" href="/support">
+              ติดต่อทีมงาน
+            </Link>
+          </div>
+          <Faq />
         </div>
 
         <div className="card">

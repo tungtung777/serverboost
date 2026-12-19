@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSessionUser } from "@/lib/session";
 import LogoutButton from "./logout-button";
 import SideLinks from "./side-links";
+import Footer from "./footer";
 
 const ROLE_LABEL = { admin: "ผู้ดูแลระบบ", staff: "พนักงาน", customer: "ลูกค้า" };
 
@@ -42,6 +43,7 @@ export default async function Shell({ children }) {
       </aside>
       <div className="main">
         <div className="page">{children}</div>
+        <div className="page"><Footer /></div>
       </div>
     </div>
   );

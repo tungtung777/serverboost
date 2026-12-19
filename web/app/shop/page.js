@@ -39,6 +39,7 @@ export default function ShopPage() {
   const [wishIds, setWishIds] = useState(new Set());
   const [reviews, setReviews] = useState([]);
   const [featured, setFeatured] = useState([]);
+  const [visible, setVisible] = useState(36);
 
   const load = useCallback(async (f = {}) => {
     setLoading(true);
@@ -57,6 +58,7 @@ export default function ShopPage() {
       try { d = text ? JSON.parse(text) : {}; } catch { throw new Error("เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง"); }
       if (!r.ok) throw new Error(d.error || "โหลดสินค้าไม่สำเร็จ");
       setRows(d.rows || []);
+      setVisible(36);
       setCollections(d.collections || []);
       setKinds(d.kinds || []);
       setRole(d.role || "");
@@ -375,7 +377,7 @@ export default function ShopPage() {
             </span>
           </div>
           <div className="product-grid">
-            {rows.map((p) => {
+            {rows.slice(0, visible).map((p) => {
               const price = fmtBaht(p.price);
               const priceNitro = fmtBaht(p.priceNitro);
               return (
@@ -456,6 +458,16 @@ export default function ShopPage() {
               );
             })}
           </div>
+          {rows.length > visible && (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, marginTop: 18 }}>
+              <button type="button" className="btn btn-sm" style={{ width: "auto", minWidth: 200 }} onClick={() => setVisible((v) => v + 36)}>
+                แสดงสินค้าเพิ่มเติม ({rows.length - visible} รายการที่เหลือ)
+              </button>
+              <span className="muted">
+                แสดงแล้ว {Math.min(visible, rows.length)} จาก {rows.length} รายการ
+              </span>
+            </div>
+          )}
         </>
       )}
 
