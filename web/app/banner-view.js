@@ -32,7 +32,7 @@ function BannerCard({ b }) {
       <div style={{ flex: 1 }}>
         <h2>{b.title}</h2>
         {b.subtitle && <p>{b.subtitle}</p>}
-        {b.endsAt && cd && <p style={{ marginTop: 4, fontWeight: 700 }}>⏳ เหลือ {cd}</p>}
+        {b.endsAt && cd && <p style={{ marginTop: 4, fontWeight: 700 }}>เหลือ {cd}</p>}
       </div>
       {b.linkUrl && <span className="btn btn-sm">ดูเพิ่มเติม →</span>}
     </div>

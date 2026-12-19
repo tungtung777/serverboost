@@ -211,6 +211,28 @@ export default function OrdersPage() {
                         {openId === o.id && (
                           <tr>
                             <td colSpan={6}>
+                              <div style={{ marginBottom: 8 }}>
+                                <strong>Timeline:</strong>
+                                {(() => {
+                                  const flow = ["pending", "paid", "done"];
+                                  const cur = String(o.status || "").toLowerCase();
+                                  const idx = flow.indexOf(cur);
+                                  const cancelled = cur === "cancelled" || cur === "canceled" || cur === "failed";
+                                  return (
+                                    <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                                      {flow.map((s, i) => {
+                                        const done = !cancelled && idx >= i;
+                                        return (
+                                          <span key={s} className={`badge ${done ? "badge-done" : ""}`} style={{ opacity: done ? 1 : 0.4 }}>
+                                            {i + 1}. {s}
+                                          </span>
+                                        );
+                                      })}
+                                      {cancelled && <span className="badge badge-failed">{cur}</span>}
+                                    </div>
+                                  );
+                                })()}
+                              </div>
                               <pre className="code">{JSON.stringify(o.payload, null, 2)}</pre>
                             </td>
                           </tr>

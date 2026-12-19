@@ -89,7 +89,7 @@ export default function LoginPage() {
         <button type="submit" disabled={busy}>
           {busy ? "กำลังดำเนินการ..." : isSignup ? "สร้างบัญชีลูกค้า" : "เข้าสู่ระบบ"}
         </button>
-        {error && <p className="error">⚠️ {error}</p>}
+        {error && <p className="error">{error}</p>}
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
           <button type="button" className="btn btn-sm btn-ghost" style={{ flex: 1 }} disabled={!!socialBusy} onClick={() => social("discord")}>
             {socialBusy === "discord" ? "กำลัง..." : "Discord"}

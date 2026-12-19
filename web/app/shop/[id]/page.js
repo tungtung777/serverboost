@@ -61,7 +61,7 @@ export default function ProductDetailPage() {
   }, [id]);
 
   if (loading) return <div className="empty">กำลังโหลด...</div>;
-  if (err) return <p className="error">⚠️ {err}</p>;
+  if (err) return <p className="error">{err}</p>;
   if (!product) return null;
 
   const price = fmtBaht(product.price);
@@ -80,7 +80,7 @@ export default function ProductDetailPage() {
         </Link>
       </div>
 
-      {msg && <p className="ok">✅ {msg}</p>}
+      {msg && <p className="ok">{msg}</p>}
 
       <div className="grid2">
         <div className="card" style={{ padding: 0, overflow: "hidden" }}>
@@ -90,7 +90,7 @@ export default function ProductDetailPage() {
             ) : product.videoUrl || product.imageUrl ? (
               <img src={product.videoUrl || product.imageUrl} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             ) : (
-              "🎁"
+              <span className="thumb-fallback">{product.kind || "สินค้า"}</span>
             )}
           </div>
         </div>
@@ -123,7 +123,7 @@ export default function ProductDetailPage() {
                 setMsg(`เพิ่ม "${product.name}" ลงตะกร้าแล้ว`);
               }}
             >
-              🛒 ใส่ตะกร้า
+              ซื้อสินค้า
             </button>
             <Link className="btn btn-ghost btn-sm" href="/cart">
               ดูตะกร้า
@@ -140,7 +140,7 @@ export default function ProductDetailPage() {
       </div>
 
       <div className="card" style={{ marginTop: 14 }}>
-        <div className="card-title"><strong>⭐ รีวิวสินค้า</strong></div>
+        <div className="card-title"><strong>รีวิวสินค้า</strong></div>
         {!reviews.length ? (
           <div className="empty">ยังไม่มีรีวิว</div>
         ) : (
@@ -204,7 +204,7 @@ export default function ProductDetailPage() {
                     {p.videoUrl || p.imageUrl ? (
                       <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : (
-                      "🎁"
+                      <span className="thumb-fallback">{p.kind || "สินค้า"}</span>
                     )}
                   </div>
                   <div className="product-body">

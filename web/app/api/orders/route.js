@@ -9,6 +9,16 @@ export async function POST(req) {
   const user = await getSessionUser();
   if (!user) return json({ error: "ยังไม่ได้เข้าสู่ระบบ" }, 401);
 
+  const db = getDb();
+  let tier = user.tier || "member";
+  if (!user.tier) {
+    try {
+      const uRows = await db.execute(sql`SELECT tier FROM "user" WHERE id = ${user.id} LIMIT 1`);
+      const u = (uRows?.rows || uRows || [])[0];
+      if (u?.tier) tier = u.tier;
+    } catch {}
+  }
+
   let body;
   try {
     body = await req.json();
@@ -22,7 +32,6 @@ export async function POST(req) {
   const ids = items.map((i) => String(i?.id || "").trim()).filter(Boolean);
   if (!ids.length) return json({ error: "ไม่พบสินค้า" }, 400);
 
-  const db = getDb();
   const prods = await db.select().from(products).where(inArray(products.id, ids));
   // products imported? need import
   const map = new Map(prods.map((p) => [p.id, p]));
@@ -72,7 +81,9 @@ export async function POST(req) {
     await db.execute(sql`UPDATE coupons SET used_count = used_count + 1 WHERE code = ${c.code}`);
   }
 
-  const finalAmount = Math.max(0, amount - discount);
+  const tierPercent = tier === "vvip" ? 0.1 : tier === "vip" ? 0.05 : 0;
+  const tierDiscount = amount * tierPercent;
+  const finalAmount = Math.max(0, amount - discount - tierDiscount);
   const title = resolved.length === 1 ? resolved[0].name : `สั่งซื้อ ${resolved.length} รายการ`;
 
   await db.insert(orders).values({
@@ -83,7 +94,7 @@ export async function POST(req) {
     customerId: String(user.discordId || user.id).trim(),
     customerName: user.name || user.email,
     amount: finalAmount.toFixed(2),
-    payload: { items: resolved, paymentMethod: body?.paymentMethod || "bank", couponCode, discount },
+    payload: { items: resolved, paymentMethod: body?.paymentMethod || "bank", couponCode, discount, tier, tierDiscount },
   });
 
   // Discord webhook notification (best-effort)

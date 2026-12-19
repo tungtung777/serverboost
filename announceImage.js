@@ -5,6 +5,33 @@
 //    + แถบลิงก์เชิญ Discord ด้านล่าง
 // ════════════════════════════════════════════════════════════
 const sharp = require('sharp');
+const fs = require('fs');
+const path = require('path');
+
+// ฟอนต์ URL เป็นภาพ (atlas) — วาดข้อความได้แม้เครื่องที่รันบอทไม่มีฟอนต์ติดตั้ง
+let atlasCache = null;
+function loadAtlas() {
+    if (atlasCache) return atlasCache;
+    try {
+        const meta = JSON.parse(fs.readFileSync(path.join(__dirname, 'announceUrlFont.json'), 'utf8'));
+        const png  = fs.readFileSync(path.join(__dirname, 'announceUrlFont.png'));
+        atlasCache = { meta, png };
+    } catch (e) {
+        console.error('[ประกาศ] โหลดฟอนต์ URL ไม่ได้:', e.message);
+        atlasCache = { meta: null, png: null };
+    }
+    return atlasCache;
+}
+const glyphBufCache = new Map();
+async function glyphBuf(ch) {
+    if (glyphBufCache.has(ch)) return glyphBufCache.get(ch);
+    const { meta, png } = loadAtlas();
+    const g = meta?.glyphs?.[ch];
+    if (!g) return null;
+    const buf = await sharp(png).extract({ left: g.x, top: 0, width: g.w, height: g.h }).png().toBuffer();
+    glyphBufCache.set(ch, buf);
+    return buf;
+}
 
 const W = 1200;
 const HEADER_H = 230;
@@ -13,7 +40,7 @@ const GAP = 16;
 const COLS = 3;
 const CARD_W = Math.floor((W - PAD_X * 2 - GAP * (COLS - 1)) / COLS);   // 3 การ์ดต่อแถว
 const CARD_H = Math.round(CARD_W / 2);                                  // สัดส่วน 2:1 เหมือน fg_static
-const FONT = "'Leelawadee UI','Tahoma','Segoe UI','Noto Sans Thai','DejaVu Sans',sans-serif";
+const FONT = "'Leelawadee UI','Tahoma','Segoe UI','Noto Sans Thai','DejaVu Sans','Arial',sans-serif";
 
 const assetCache = new Map();   // url → { buf, at }
 const CACHE_TTL = 30 * 60 * 1000;
@@ -72,8 +99,8 @@ async function makeCard(shot) {
  * @param {string} o.inviteUrl
  * @returns {Promise<{buffer: Buffer, name: string}>}
  */
-async function renderCollectionImage({ collectionName = '', bannerUrl = null, logoUrl = null, cards = [], inviteUrl = '', maxCards = 12 } = {}) {
-    const shown = (cards || []).filter(c => c && (c.fg || c.bg)).slice(0, maxCards);
+async function renderCollectionImage({ collectionName = '', bannerUrl = null, logoUrl = null, cards = [], inviteUrl = '', maxCards = 60 } = {}) {
+    const shown = (cards || []).slice(0, maxCards);
     const rows = Math.max(1, Math.ceil(shown.length / COLS));
     const gridH = shown.length ? rows * CARD_H + (rows - 1) * GAP : 0;
     const footerH = 64;
@@ -137,12 +164,23 @@ async function renderCollectionImage({ collectionName = '', bannerUrl = null, lo
     // ── แถบลิงก์เชิญด้านล่าง ──
     const urlText = String(inviteUrl || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
     if (urlText) {
-        const fontSize = 25;
-        const textW = Math.ceil(urlText.length * fontSize * 0.57);
-        const pillW = Math.min(W - 80, textW + 44 + 44 + 30);   // โลโก้ + ระยะ + ข้อความ + ขอบ
-        const pillX = Math.round((W - pillW) / 2);
+        const { meta } = loadAtlas();
         const pillY = H - 30 - footerH;
         const cy = pillY + footerH / 2;
+        let fontSize = 25;
+        let scale = meta ? fontSize / meta.fontSize : 0;
+        const advOf = (ch) => {
+            if (ch === ' ') return meta.fontSize * 0.28;
+            const g = meta.glyphs[ch];
+            return g ? g.w + 3 : meta.fontSize * 0.3;
+        };
+        let naturalW = 0;
+        if (meta) for (const ch of urlText) naturalW += advOf(ch);
+        const maxTextW = W - 80 - 68 - 30;   // โลโก้ + ระยะ + ขอบ
+        let textW = naturalW * scale;
+        if (meta && textW > maxTextW) { scale *= maxTextW / textW; fontSize *= maxTextW / textW; textW = maxTextW; }
+        const pillW = meta ? Math.min(W - 80, Math.ceil(textW) + 68 + 30) : Math.min(W - 80, Math.ceil(urlText.length * fontSize * 0.57) + 44 + 44 + 30);
+        const pillX = Math.round((W - pillW) / 2);
         const ix = pillX + 38, tx = pillX + 68;
         const footer = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
             <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${footerH}" rx="${footerH / 2}" fill="#ffffff" stroke="#e5484d" stroke-width="4"/>
@@ -150,9 +188,35 @@ async function renderCollectionImage({ collectionName = '', bannerUrl = null, lo
             <path d="M ${ix - 11} ${cy + 0} q 1.5 -9 11 -9 q 9.5 0 11 9 q 1 5.5 -2.8 6.4 q -2.6.6 -4.4 -2.6 l -1 -1.8 h -5.6 l -1 1.8 q -1.8 3.2 -4.4 2.6 q -3.8 -.9 -2.8 -6.4 z" fill="#ffffff"/>
             <circle cx="${ix - 4.2}" cy="${cy - 0.5}" r="1.8" fill="#5865F2"/>
             <circle cx="${ix + 4.2}" cy="${cy - 0.5}" r="1.8" fill="#5865F2"/>
-            <text x="${tx}" y="${cy + 9}" font-family="${FONT}" font-size="${fontSize}" font-weight="700" fill="#111214">${esc(urlText)}</text>
+            ${meta ? '' : `<text x="${tx}" y="${cy + 9}" font-family="${FONT}" font-size="${fontSize}" font-weight="700" fill="#111214">${esc(urlText)}</text>`}
         </svg>`);
         layers.push({ input: footer, left: 0, top: 0 });
+
+        if (meta) {
+            const stripW = Math.max(1, Math.ceil(textW) + 6);
+            const baseline = footerH / 2 + fontSize * 0.36;
+            const glyphs = [];
+            let cx = 0;
+            for (const ch of urlText) {
+                const adv = advOf(ch);
+                if (ch !== ' ' && meta.glyphs[ch]) {
+                    const g = meta.glyphs[ch];
+                    const buf = await glyphBuf(ch);
+                    if (buf) {
+                        const w = Math.max(1, Math.round(g.w * scale));
+                        const h = Math.max(1, Math.round(g.h * scale));
+                        const resized = await sharp(buf).resize(w, h).png().toBuffer();
+                        glyphs.push({ input: resized, left: Math.round(cx * scale), top: Math.round(baseline - (meta.base - g.top) * scale) });
+                    }
+                }
+                cx += adv;
+            }
+            if (glyphs.length) {
+                const strip = await sharp({ create: { width: stripW, height: footerH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+                    .composite(glyphs).png().toBuffer();
+                layers.push({ input: strip, left: tx, top: pillY });
+            }
+        }
     }
 
     const base = sharp({ create: { width: W, height: H, channels: 4, background: { r: 15, g: 16, b: 19, alpha: 1 } } });

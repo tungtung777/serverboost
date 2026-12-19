@@ -23,14 +23,26 @@ export async function GET(req) {
   const collection = (sp.get("collection") || "").trim();
   const kind = (sp.get("kind") || "").trim();
   const sort = (sp.get("sort") || "newest").trim();
+  const priceMin = sp.get("priceMin");
+  const priceMax = sp.get("priceMax");
 
   const conds = [];
   if (!isAdmin) conds.push(eq(products.active, true));
   if (collection) conds.push(eq(products.collection, collection));
   if (kind) conds.push(eq(products.kind, kind));
+  if (priceMin !== null && priceMin !== "" && Number.isFinite(Number(priceMin))) conds.push(sql`${products.price} >= ${Number(priceMin)}`);
+  if (priceMax !== null && priceMax !== "" && Number.isFinite(Number(priceMax))) conds.push(sql`${products.price} <= ${Number(priceMax)}`);
   if (q) {
-    const pat = `%${q.replace(/[%_]/g, "")}%`;
-    conds.push(or(ilike(products.name, pat), ilike(products.collection, pat), ilike(products.sku, pat)));
+    const tokens = q.split(/\s+/).map((t) => t.trim()).filter(Boolean);
+    for (const tok of tokens) {
+      const pat = `%${tok.replace(/[%_]/g, "")}%`;
+      conds.push(or(
+        ilike(products.name, pat),
+        ilike(products.collection, pat),
+        ilike(products.sku, pat),
+        ilike(products.kind, pat),
+      ));
+    }
   }
 
   const db = getDb();

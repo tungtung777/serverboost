@@ -49,6 +49,12 @@ export function getAuth() {
           defaultValue: "",
           input: false,
         },
+        tier: {
+          type: "string",
+          required: false,
+          defaultValue: "member",
+          input: false,
+        },
       },
     },
     secret: process.env.BETTER_AUTH_SECRET,

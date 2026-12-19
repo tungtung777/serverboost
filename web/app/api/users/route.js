@@ -17,6 +17,7 @@ export async function GET() {
       name: userTable.name,
       email: userTable.email,
       role: userTable.role,
+      tier: userTable.tier,
       discordId: userTable.discordId,
       createdAt: userTable.createdAt,
     })
@@ -39,22 +40,28 @@ export async function PATCH(req) {
   }
   const id = String(body?.id || "").trim();
   const role = String(body?.role || "").trim();
+  const tier = body?.tier === undefined ? undefined : String(body.tier || "").trim();
+  const TIERS = ["member", "vip", "vvip"];
   if (!id || !ROLES.includes(role)) return json({ error: "ข้อมูลไม่ถูกต้อง" }, 400);
+  if (tier !== undefined && !TIERS.includes(tier)) return json({ error: "tier ไม่ถูกต้อง" }, 400);
   if (id === user.id) return json({ error: "เปลี่ยนสิทธิ์ของตัวเองไม่ได้" }, 400);
 
   const db = getDb();
   const [old] = await db.select().from(userTable).where(eq(userTable.id, id)).limit(1);
   if (!old) return json({ error: "ไม่พบผู้ใช้" }, 404);
 
+  const setObj = { role, updatedAt: new Date() };
+  if (tier !== undefined) setObj.tier = tier;
   const [row] = await db
     .update(userTable)
-    .set({ role, updatedAt: new Date() })
+    .set(setObj)
     .where(eq(userTable.id, id))
     .returning({
       id: userTable.id,
       name: userTable.name,
       email: userTable.email,
       role: userTable.role,
+      tier: userTable.tier,
       discordId: userTable.discordId,
       createdAt: userTable.createdAt,
     });

@@ -11,6 +11,7 @@ export async function GET() {
       name: user.name,
       email: user.email,
       role: user.role,
+      tier: user.tier || "member",
       discordId: user.discordId || "",
     },
   });

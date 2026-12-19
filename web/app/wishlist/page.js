@@ -62,7 +62,7 @@ export default function WishlistPage() {
                 </div>
                 <div className="btn-row" style={{ marginTop: 8 }}>
                   <button type="button" className="btn btn-sm" onClick={() => addToCart({ id: it.id, name: it.name, price: it.price, imageUrl: it.imageUrl })}>
-                    🛒 ใส่ตะกร้า
+                    ใส่ตะกร้า
                   </button>
                   <button type="button" className="btn btn-sm btn-ghost" style={{ color: "#fca5a5" }} onClick={() => { removeFromWishlist(it.id); setItems(readWishlist()); }}>
                     ลบ

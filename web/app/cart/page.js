@@ -46,7 +46,6 @@ export default function CartPage() {
       {!items.length ? (
         <div className="card">
           <div className="empty">
-            <div className="big">🛒</div>
             ตะกร้ายังว่าง — ไปเลือกสินค้าที่หน้าร้านค้า
             <div style={{ marginTop: 14 }}>
               <Link className="btn btn-sm" href="/shop">

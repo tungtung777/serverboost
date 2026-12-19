@@ -7,6 +7,11 @@ const ROLES = [
   { value: "staff", label: "พนักงาน (staff)" },
   { value: "customer", label: "ลูกค้า (customer)" },
 ];
+const TIERS = [
+  { value: "member", label: "สมาชิก (member)" },
+  { value: "vip", label: "VIP" },
+  { value: "vvip", label: "VVIP" },
+];
 
 function fmtDate(v) {
   if (!v) return "-";
@@ -70,6 +75,26 @@ export default function UsersPage() {
       setBusyId("");
     }
   }
+  async function changeTier(row, tier) {
+    setMsg("");
+    setErr("");
+    setBusyId(row.id);
+    try {
+      const r = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: row.id, role: row.role, tier }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "เปลี่ยน tier ไม่สำเร็จ");
+      setMsg(`เปลี่ยน tier ของ ${row.email} เป็น ${tier} แล้ว`);
+      load();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusyId("");
+    }
+  }
 
   const filtered = rows.filter((r) => {
     if (!q.trim()) return true;
@@ -113,6 +138,7 @@ export default function UsersPage() {
                   <th>Discord ID</th>
                   <th>สมัครเมื่อ</th>
                   <th>สิทธิ์</th>
+                  <th>Tier</th>
                 </tr>
               </thead>
               <tbody>
@@ -140,6 +166,20 @@ export default function UsersPage() {
                           ))}
                         </select>
                         {isSelf && <div className="muted" style={{ marginTop: 4 }}>บัญชีของคุณเอง</div>}
+                      </td>
+                      <td style={{ minWidth: 120 }}>
+                        <select
+                          value={r.tier || "member"}
+                          disabled={busyId === r.id}
+                          onChange={(e) => changeTier(r, e.target.value)}
+                          style={{ marginBottom: 0 }}
+                        >
+                          {TIERS.map((x) => (
+                            <option key={x.value} value={x.value}>
+                              {x.label}
+                            </option>
+                          ))}
+                        </select>
                       </td>
                     </tr>
                   );

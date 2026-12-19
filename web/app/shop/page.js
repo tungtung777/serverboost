@@ -6,15 +6,8 @@ import BannerView from "../banner-view";
 import { addToCart } from "@/lib/cart";
 import { toggleWishlist, readWishlist } from "@/lib/wishlist";
 
-const KIND_ICON = {
-  กรอบรูป: "🖼️",
-  เอฟเฟกต์โปรไฟล์: "✨",
-  ป้ายชื่อ: "🏷️",
-  Bundles: "📦",
-};
-
-function iconOf(kind) {
-  return KIND_ICON[kind] || "🎁";
+function fallbackLabel(kind) {
+  return kind || "สินค้า";
 }
 function fmtBaht(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -34,6 +27,8 @@ export default function ShopPage() {
   const [kind, setKind] = useState("");
   const [sort, setSort] = useState("newest");
   const [q, setQ] = useState("");
+  const [priceMin, setPriceMin] = useState("");
+  const [priceMax, setPriceMax] = useState("");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
@@ -51,6 +46,8 @@ export default function ShopPage() {
       if (f.kind) p.set("kind", f.kind);
       if (f.sort) p.set("sort", f.sort);
       if (f.q) p.set("q", f.q);
+      if (f.priceMin) p.set("priceMin", f.priceMin);
+      if (f.priceMax) p.set("priceMax", f.priceMax);
       const r = await fetch(`/api/products?${p.toString()}`, { cache: "no-store" });
       const text = await r.text();
       let d = {};
@@ -68,7 +65,7 @@ export default function ShopPage() {
   }, []);
 
   useEffect(() => {
-    load({ collection, kind, sort, q });
+    load({ collection, kind, sort, q, priceMin, priceMax });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collection, kind, sort]);
 
@@ -132,7 +129,7 @@ export default function ShopPage() {
       setMsg(`บันทึกสินค้า "${d.row.name}" แล้ว`);
       setFormOpen(false);
       setForm(EMPTY_FORM);
-      load({ collection, kind, q });
+      load({ collection, kind, q, priceMin, priceMax });
     } catch (e2) {
       setErr(e2.message);
     } finally {
@@ -152,7 +149,7 @@ export default function ShopPage() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "เปลี่ยนสถานะไม่สำเร็จ");
       setMsg(`${r.active ? "ซ่อน" : "เปิดขาย"} "${r.name}" แล้ว`);
-      load({ collection, kind, q });
+      load({ collection, kind, q, priceMin, priceMax });
     } catch (e) {
       setErr(e.message);
     }
@@ -167,7 +164,7 @@ export default function ShopPage() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "ลบไม่สำเร็จ");
       setMsg(`ลบ "${r.name}" แล้ว`);
-      load({ collection, kind, q });
+      load({ collection, kind, q, priceMin, priceMax });
     } catch (e) {
       setErr(e.message);
     }
@@ -176,29 +173,26 @@ export default function ShopPage() {
   return (
     <>
       <BannerView />
-      <div className="banner">
+      <div className="hero">
         <div>
-          <h2>🛍️ ร้านค้า SERVERBOOST</h2>
-          <p>เลือกสินค้าที่ชอบ ใส่ตะกร้า แล้วชำระเงินได้เลย</p>
-        </div>
-        <Link className="btn btn-sm" href="/cart">ดูตะกร้า →</Link>
-      </div>
-      <div className="page-head">
-        <div>
+          <span className="hero-eyebrow">SERVERBOOST SHOP</span>
           <h1>ร้านค้า SERVERBOOST</h1>
-          <div className="sub">
-            {isAdmin ? "จัดการสินค้าและราคาที่แสดงให้ลูกค้าเห็น" : "เลือกดูสินค้าและราคาล่าสุด — สั่งซื้อได้ผ่าน Discord"}
-          </div>
+          <p>
+            {isAdmin ? "จัดการสินค้าและราคาที่แสดงให้ลูกค้าเห็น" : "เลือกสินค้าที่ชอบ ใส่ตะกร้า แล้วชำระเงินได้เลย"}
+          </p>
         </div>
-        {isAdmin && (
-          <button type="button" className="btn btn-sm" onClick={openNew}>
-            ＋ เพิ่มสินค้า
-          </button>
-        )}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {isAdmin && (
+            <button type="button" className="btn btn-sm" onClick={openNew}>
+              ＋ เพิ่มสินค้า
+            </button>
+          )}
+          <Link className="btn btn-sm" href="/cart">ดูตะกร้า →</Link>
+        </div>
       </div>
 
-      {err && <p className="error">⚠️ {err}</p>}
-      {msg && <p className="ok">✅ {msg}</p>}
+      {err && <p className="error">{err}</p>}
+      {msg && <p className="ok">{msg}</p>}
 
       {isAdmin && formOpen && (
         <form className="card" onSubmit={save}>
@@ -258,7 +252,7 @@ export default function ShopPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && load({ collection, kind, q })}
-              placeholder="ค้นหาชื่อสินค้า / คอลแลกชั่น / SKU"
+              placeholder="ค้นหาชื่อสินค้า / คอลแลกชั่น / SKU (ไทย/English)"
             />
             <button type="button" className="btn btn-sm" onClick={() => load({ collection, kind, q })}>
               ค้นหา
@@ -275,6 +269,11 @@ export default function ShopPage() {
               <option key={k} value={k}>{k}</option>
             ))}
           </select>
+          <input type="number" min="0" placeholder="ราคาต่ำสุด" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} style={{ width: 110 }} />
+          <input type="number" min="0" placeholder="ราคาสูงสุด" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} style={{ width: 110 }} />
+          <button type="button" className="btn btn-sm" onClick={() => load({ collection, kind, q, priceMin, priceMax })}>
+            กรอง
+          </button>
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="newest">ใหม่ล่าสุด</option>
             <option value="price_asc">ราคา: ต่ำ → สูง</option>
@@ -308,7 +307,7 @@ export default function ShopPage() {
       {!loading && !rows.length && (
         <div className="card">
           <div className="empty">
-            <div className="big">🛍️</div>
+            <div className="big">SH</div>
             {isAdmin ? "ยังไม่มีสินค้า — กด “เพิ่มสินค้า” หรือรันสคริปต์นำเข้าสินค้า" : "ไม่พบสินค้าที่ค้นหา"}
           </div>
         </div>
@@ -341,7 +340,7 @@ export default function ShopPage() {
                     ) : p.videoUrl || p.imageUrl ? (
                       <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : (
-                      iconOf(p.kind)
+                      <span className="thumb-fallback">{fallbackLabel(p.kind)}</span>
                     )}
                   </div>
                   <div className="product-body">
@@ -358,7 +357,7 @@ export default function ShopPage() {
                     </div>
                     {p.stock !== null && p.stock !== undefined && (
                       <div className="product-meta" style={{ color: p.stock === 0 ? "#e2586e" : "var(--muted)" }}>
-                        {p.stock === 0 ? "หมด" : `เหลือ ${p.stock}`}
+                        {p.stock === 0 ? "หมด" : `พร้อมขาย ${p.stock} ชิ้น`}
                       </div>
                     )}
                     <Link href={`/shop/${p.id}`} className="muted" style={{ fontSize: 12 }}>
@@ -377,7 +376,7 @@ export default function ShopPage() {
                         setMsg(`เพิ่ม "${p.name}" ลงตะกร้าแล้ว`);
                       }}
                     >
-                      🛒 ใส่ตะกร้า
+                      ซื้อสินค้า
                     </button>
                   </div>
                   {isAdmin && (

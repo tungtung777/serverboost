@@ -21,6 +21,7 @@ export const user = pgTable("user", {
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
   role: text("role").default("customer").notNull(), // admin | staff | customer
+  tier: text("tier").default("member").notNull(), // member | vip | vvip
   discordId: text("discord_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

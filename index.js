@@ -3007,12 +3007,10 @@ async function handleSlash(interaction) {
             if (collection && !raw.startsWith('sku:')) {
                 const q = raw.toLowerCase();
                 const colKey = collection.toLowerCase();
-                const exactCols = [...new Set(all.map(f => String(f.collection || '')))]
-                    .filter(n => n.toLowerCase() === colKey);
-                const matchCols = exactCols.length ? exactCols : [...new Set(all.map(f => String(f.collection || '')))]
-                    .filter(n => n.toLowerCase().includes(colKey));
-                const bundles = all.filter(f => f.kind === 'Bundles'
-                    && matchCols.includes(String(f.collection || ''))
+                const colNames = loadCollectionNames();
+                const exactCols = colNames.filter(n => n.toLowerCase() === colKey);
+                const matchCols = exactCols.length ? exactCols : colNames.filter(n => n.toLowerCase().includes(colKey));
+                const bundles = loadFramesByCollections(matchCols).filter(f => f.kind === 'Bundles'
                     && (!q || `${f.name} ${f.collection || ''}`.toLowerCase().includes(q)))
                     .sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
                 if (!bundles.length) return reply(`❌ ไม่พบบันเดิลในคอลแลกชั่น “${collection}” (ประกาศรวมใช้เฉพาะบันเดิล)`);
@@ -3039,9 +3037,14 @@ async function handleSlash(interaction) {
                 hits = hits.slice(0, 25);
             }
             if (!hits.length) return reply(`❌ ไม่พบสินค้าที่ตรงกับที่ค้นใน discord_shop.json`);
-            const n = await newProductAnnouncer.offer(hits, { force: true, preselect: exact });
-            if (!n) return reply('⚠️ สินค้านี้มีแผงเลือกรออยู่แล้วในห้องแอดมิน (ประกาศหรือกดข้ามแผงเดิมก่อนครับ)');
-            return reply(`✅ ส่งแผงเลือก ${n} รายการไปที่ <#${NEW_PRODUCT_PANEL_CHANNEL_ID}> แล้ว${exact ? ' (เลือกสินค้าไว้ให้แล้ว กด ✏️ แก้ไขข้อความ/เรท หรือ 📢 ประกาศได้เลย)' : ''}`);
+            // ทุกเส้นทางต้องเปิดแผงตัวอย่างจริงก่อนกดประกาศ (ไม่ส่งประกาศตรง)
+            try {
+                await newProductAnnouncer.openCollectionDraft(hits, { collection: collection || hits[0].collection || '' });
+            } catch (e) {
+                console.error('[announcenew] เปิดแผงตัวอย่างไม่สำเร็จ:', e.message);
+                return reply(`❌ เปิดแผงตัวอย่างประกาศไม่สำเร็จ: ${e.message}`);
+            }
+            return reply(`✅ เปิดแผงตัวอย่างประกาศ ${hits.length} รายการไปที่ <#${NEW_PRODUCT_PANEL_CHANNEL_ID}> แล้ว — ตรวจ/แก้ไขในแผงก่อนกด 📢 ประกาศ`);
         }
 
         // ── /open  |  /close [note] ──
@@ -3544,16 +3547,42 @@ function interactionIsAdmin(interaction) {
     return false;
 }
 
-/** รายชื่อคอลแลกชั่น (จากสินค้าที่โหลดได้ · ถ้าโหลดสินค้าไม่ได้เลย อ่านชื่อตรงจากไฟล์) */
+/** สินค้าทั้งหมดในคอลแลกชั่นที่ระบุ — ไม่ตัดสินค้าที่อยู่หลายคอลแลกชั่นทิ้ง (กันบันเดิลในคอลแลกชั่นหาย) */
+function loadFramesByCollections(names) {
+    const wanted = new Set((names || []).map(n => String(n || '').toLowerCase()));
+    try {
+        const raw = JSON.parse(fs.readFileSync(FRAMES_FILE, 'utf-8'));
+        const cols = raw.collections || raw.application_collections || [];
+        const out = [], seen = new Set();
+        for (const col of cols) {
+            if (!wanted.has(String(col.name || '').toLowerCase())) continue;
+            for (const prod of col.products || []) {
+                const item = normalizeShopItem(prod, col);
+                const key = String(prod.id ?? prod.name);
+                if (!item.name || seen.has(key)) continue;
+                seen.add(key); out.push(item);
+            }
+        }
+        return out;
+    } catch { return []; }
+}
+
+/** รายชื่อคอลแลกชั่นทั้งหมดในไฟล์ (อ่านจากไฟล์ตรง ๆ — กันคอลแลกชั่นหายเพราะสินค้าอยู่หลายคอลแลกชั่น) */
 function loadCollectionNames(type) {
-    const all = loadFrames();
-    if (!all.length) {
-        try {
-            const raw = JSON.parse(fs.readFileSync(FRAMES_FILE, 'utf-8'));
-            return [...new Set((raw.application_collections || raw.collections || []).map(c => c?.name).filter(Boolean))];
-        } catch { return []; }
-    }
-    return [...new Set(all.filter(f => (!type || f.kind === type)).map(f => f.collection).filter(Boolean))];
+    try {
+        const raw = JSON.parse(fs.readFileSync(FRAMES_FILE, 'utf-8'));
+        const cols = raw.application_collections || raw.collections || [];
+        const names = [];
+        for (const col of cols) {
+            if (!col?.name) continue;
+            if (type) {
+                const items = (col.products || []).map(p => normalizeShopItem(p, col));
+                if (!items.some(i => i.kind === type)) continue;
+            }
+            if (!names.includes(col.name)) names.push(col.name);
+        }
+        return names;
+    } catch { return []; }
 }
 
 async function handleAnnounceAutocomplete(interaction) {

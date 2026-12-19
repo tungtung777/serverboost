@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSessionUser } from "@/lib/session";
 import LogoutButton from "./logout-button";
 import SideLinks from "./side-links";
@@ -29,6 +30,12 @@ export default async function Shell({ children }) {
               <span className="name">{user.name || "ผู้ใช้"}</span>
               <span className="mail">{ROLE_LABEL[role] || role}</span>
             </span>
+          </div>
+          <div className="side-user-actions">
+            <Link className="side-action" href="/account">บัญชี</Link>
+            <Link className="side-action" href="/orders">ออเดอร์</Link>
+            <Link className="side-action" href="/wishlist">Wishlist</Link>
+            <Link className="side-action" href="/support">ซัพพอร์ต</Link>
           </div>
           <LogoutButton />
         </div>

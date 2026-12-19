@@ -136,20 +136,22 @@ function setupNewProductAnnounce(client, opts = {}) {
         loadShopProducts();
         const cols = shopCache.cols || [];
         return items.map(it => {
-            const ids = [it.sku, it.productId].filter(Boolean).map(String);
+            const ids = [it.sku, it.productId, it.id].filter(Boolean).map(String);
+            const normName = (s) => String(s || '').toLowerCase().trim();
             let fg = null, bg = null;
             outer: for (const c of cols) for (const p of c.products || []) {
-                if (ids.includes(String(p.id))) {
-                    const pa = (p.skus || [])[0]?.preview_asset_paths || {};
-                    fg = pa.fg_static || null; bg = pa.bg_static || null;
-                } else {
-                    for (const s of p.skus || []) if (ids.includes(String(s.id))) {
-                        const pa = s.preview_asset_paths || {};
-                        fg = pa.fg_static || null; bg = pa.bg_static || null;
-                        if (fg) break;
-                    }
+                const skus = p.skus || [];
+                const byId = ids.includes(String(p.id)) || skus.some(s => ids.includes(String(s.id)));
+                const byName = !byId && it.name && normName(p.name) === normName(it.name);
+                if (!byId && !byName) continue;
+                // หา fg/bg จาก sku ใดก็ได้ของสินค้านี้ (ไม่เอาแค่ sku แรก)
+                for (const s of skus) {
+                    const pa = s.preview_asset_paths || {};
+                    if (!fg && pa.fg_static) fg = pa.fg_static;
+                    if (!bg && pa.bg_static) bg = pa.bg_static;
+                    if (fg && bg) break;
                 }
-                if (fg) break outer;
+                if (fg || bg) break outer;
             }
             return { fg, bg, name: it.name };
         });
@@ -157,9 +159,12 @@ function setupNewProductAnnounce(client, opts = {}) {
     const draftImage = async (draft, items) => {
         try {
             const vis = collectionVisual(draft.collection);
+            const cards = bundleVisuals(items);
+            // ไม่มีรูปการ์ดเลย (เช่นสินค้าเดี่ยวที่ไม่ใช่บันเดิล) → คืน null ให้ไปใช้รูปสินค้าเดิมแทน
+            if (!cards.some(c => c.fg || c.bg)) return null;
             return await renderCollectionImage({
                 collectionName: vis.colName, bannerUrl: vis.banner, logoUrl: vis.logo,
-                cards: bundleVisuals(items), inviteUrl,
+                cards, inviteUrl,
             });
         } catch (e) { console.error('[ประกาศคอลแลกชั่น] สร้างภาพรวมไม่ได้:', e.message); return null; }
     };

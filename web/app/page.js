@@ -62,31 +62,25 @@ export default async function HomePage() {
       .from(products)
       .where(eq(products.active, true))
       .orderBy(sql`${products.id}::bigint desc`)
-      .limit(8);
+      .limit(12);
 
     return (
       <>
         <BannerView />
-        <div className="banner">
+        <div className="hero">
           <div>
-            <h2>🛍️ ยินดีต้อนรับสู่ SERVERBOOST</h2>
-            <p>เลือกซื้อสินค้าดิจิทัล ใส่ตะกร้า และติดตามออเดอร์ได้ที่นี่</p>
+            <span className="hero-eyebrow">SERVERBOOST STORE</span>
+            <h1>สวัสดี {user.name || "ลูกค้า"}</h1>
+            <p>ติดตามคำสั่งซื้อและเลือกซื้อสินค้าดิจิทัลของ SERVERBOOST ได้ที่นี่</p>
           </div>
-          <Link className="btn btn-sm" href="/shop">ไปหน้าร้านค้า →</Link>
-        </div>
-        <div className="page-head">
-          <div>
-            <h1>สวัสดี {user.name || "ลูกค้า"} 👋</h1>
-            <div className="sub">ติดตามคำสั่งซื้อและเลือกซื้อสินค้าของ SERVERBOOST ได้ที่นี่</div>
-          </div>
-          <Link className="btn btn-sm" href="/shop">
-            🛍️ ไปหน้าร้านค้า
+          <Link className="btn" href="/shop">
+            ไปหน้าร้านค้า →
           </Link>
         </div>
 
         {!discordId && (
           <div className="card" style={{ borderColor: "rgba(251,191,36,.4)" }}>
-            <strong>🔗 ยังไม่ได้ผูก Discord ID</strong>
+            <strong>ยังไม่ได้ผูก Discord ID</strong>
             <p className="muted" style={{ margin: "6px 0 10px" }}>
               ผูก Discord ID เพื่อให้ระบบแสดงออเดอร์ของคุณจากบอทโดยอัตโนมัติ
             </p>
@@ -116,7 +110,7 @@ export default async function HomePage() {
 
         <div className="card">
           <div className="card-title">
-            <strong>✨ สินค้ามาใหม่</strong>
+            <strong>สินค้าแนะนำ</strong>
             <Link className="btn btn-sm btn-ghost" href="/shop">
               ดูทั้งหมด
             </Link>
@@ -124,21 +118,32 @@ export default async function HomePage() {
           {!newProducts.length ? (
             <div className="empty">ยังไม่มีสินค้า</div>
           ) : (
-            <div className="product-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
+            <div className="product-grid">
               {newProducts.map((p) => (
                 <Link key={p.id} href={`/shop/${p.id}`} className="product-card">
-                  <div className="product-thumb" style={{ height: 120, fontSize: 36 }}>
-                    {p.videoUrl || p.imageUrl ? (
+                  <div className="product-thumb" style={{ height: 140 }}>
+                    {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
+                      <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : p.videoUrl || p.imageUrl ? (
                       <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : (
-                      "🎁"
+                      <span className="thumb-fallback">สินค้า</span>
                     )}
                   </div>
                   <div className="product-body">
-                    <div className="product-name" style={{ fontSize: 12.5 }}>{p.name}</div>
+                    <div className="product-name">{p.name}</div>
+                    <div className="product-meta">{p.collection || "—"}</div>
+                    {p.stock !== null && p.stock !== undefined && (
+                      <div className="product-meta" style={{ color: p.stock === 0 ? "var(--bad)" : "var(--muted)" }}>
+                        {p.stock === 0 ? "หมด" : `พร้อมขาย ${p.stock} ชิ้น`}
+                      </div>
+                    )}
                     <div className="product-price">
-                      <span className="now" style={{ fontSize: 14 }}>{p.price ? `${Number(p.price).toLocaleString("th-TH")} ฿` : "สอบถามราคา"}</span>
+                      <span className="now">{p.price ? `${Number(p.price).toLocaleString("th-TH")} ฿` : "สอบถามราคา"}</span>
                     </div>
+                    <span className="btn btn-sm" style={{ marginTop: 8, width: "100%", pointerEvents: "none" }}>
+                      ซื้อสินค้า
+                    </span>
                   </div>
                 </Link>
               ))}
@@ -155,7 +160,6 @@ export default async function HomePage() {
           </div>
           {!rows.length ? (
             <div className="empty">
-              <div className="big">🧾</div>
               {discordId ? "ยังไม่มีออเดอร์ในระบบ" : "ผูก Discord ID ก่อนเพื่อดูออเดอร์ของคุณ"}
             </div>
           ) : (
@@ -207,6 +211,7 @@ export default async function HomePage() {
     [usersCount],
     recentOrders,
     recentJobs,
+    serviceGroups,
   ] = await Promise.all([
     db.select({ n: count() }).from(ordersTable),
     db
@@ -218,13 +223,14 @@ export default async function HomePage() {
     db.select({ n: count() }).from(userTable),
     db.select().from(ordersTable).orderBy(desc(ordersTable.createdAt)).limit(7),
     db.select().from(jobs).orderBy(desc(jobs.createdAt)).limit(4),
+    db.select({ service: ordersTable.service, n: count(), total: sql`coalesce(sum(${ordersTable.amount}),0)` }).from(ordersTable).groupBy(ordersTable.service),
   ]);
 
   const quick = [
-    { href: "/orders", ico: "🧾", title: "ออเดอร์ทั้งหมด", sub: "ค้นหา กรอง และส่งออก CSV" },
-    { href: "/shop", ico: "🛍️", title: "จัดการสินค้า", sub: `สินค้าที่เปิดขาย ${productsCount?.n ?? 0} รายการ` },
-    { href: "/jobs", ico: "📣", title: "คิวงาน / ประกาศ", sub: `รอคิว ${queuedJobs?.n ?? 0} งาน` },
-    { href: "/users", ico: "👥", title: "ผู้ใช้ & สิทธิ์", sub: `ผู้ใช้ทั้งหมด ${usersCount?.n ?? 0} คน` },
+    { href: "/orders", ico: "OD", title: "ออเดอร์ทั้งหมด", sub: "ค้นหา กรอง และส่งออก CSV" },
+    { href: "/shop", ico: "SH", title: "จัดการสินค้า", sub: `สินค้าที่เปิดขาย ${productsCount?.n ?? 0} รายการ` },
+    { href: "/jobs", ico: "JB", title: "คิวงาน / ประกาศ", sub: `รอคิว ${queuedJobs?.n ?? 0} งาน` },
+    { href: "/users", ico: "US", title: "ผู้ใช้ & สิทธิ์", sub: `ผู้ใช้ทั้งหมด ${usersCount?.n ?? 0} คน` },
   ];
 
   return (
@@ -272,6 +278,31 @@ export default async function HomePage() {
             </span>
           </Link>
         ))}
+      </div>
+
+      <div className="card">
+        <div className="card-title"><strong>ยอดขายตามบริการ</strong></div>
+        {(!serviceGroups || !serviceGroups.length) ? (
+          <div className="empty">ยังไม่มีข้อมูล</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {serviceGroups.map((g) => {
+              const max = Math.max(...serviceGroups.map((x) => Number(x.n) || 0), 1);
+              const pct = ((Number(g.n) || 0) / max) * 100;
+              return (
+                <div key={g.service}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                    <span>{SERVICE_LABEL[g.service] || g.service}</span>
+                    <span className="muted">{g.n} รายการ · {fmtBaht(g.total)}</span>
+                  </div>
+                  <div style={{ background: "var(--surface-2)", borderRadius: 6, height: 10, marginTop: 4 }}>
+                    <div style={{ width: `${pct}%`, height: "100%", background: "var(--accent)", borderRadius: 6 }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid2">

@@ -73,6 +73,8 @@ export default function AccountPage() {
           <input value={me?.email || ""} disabled />
           <label>สิทธิ์การใช้งาน</label>
           <input value={ROLE_LABEL[me?.role] || me?.role || "-"} disabled />
+          <label>ระดับสมาชิก (Tier)</label>
+          <input value={me?.tier || "none"} disabled />
           <label htmlFor="acc-name">ชื่อที่แสดง</label>
           <input id="acc-name" value={name} onChange={(e) => setName(e.target.value)} required />
           <label htmlFor="acc-discord">Discord ID</label>
@@ -97,6 +99,23 @@ export default function AccountPage() {
           {msg && <p className="ok">✅ {msg}</p>}
           {err && <p className="error">⚠️ {err}</p>}
         </form>
+
+        <div className="card">
+          <div className="card-title">
+            <strong>ทางลัด</strong>
+          </div>
+          <div className="btn-row" style={{ marginBottom: 10 }}>
+            <Link className="btn btn-sm" href="/orders">ประวัติออเดอร์</Link>
+            <Link className="btn btn-sm btn-ghost" href="/wishlist">Wishlist</Link>
+            <Link className="btn btn-sm btn-ghost" href="/support">ซัพพอร์ต</Link>
+            <a className="btn btn-sm btn-ghost" href={process.env.NEXT_PUBLIC_DISCORD_INVITE || "#"} target="_blank" rel="noopener noreferrer">
+              เติมเงิน (Discord)
+            </a>
+          </div>
+          <p className="muted" style={{ lineHeight: 1.7, marginTop: 6 }}>
+            เติมเครดิต/ชำระเงินทำผ่าน Discord ของ SERVERBOOST — กดปุ่ม “เติมเงิน (Discord)” เพื่อติดต่อทีมงาน
+          </p>
+        </div>
 
         <div className="card">
           <div className="card-title">
