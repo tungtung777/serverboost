@@ -401,6 +401,41 @@ td.mono, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace
 .pill:hover { border-color: var(--accent); color: var(--accent-deep); filter: none; }
 .pill.active { background: linear-gradient(180deg, #5aa9ff, #3b86ee); border-color: transparent; color: #fff; box-shadow: 0 4px 10px rgba(59, 134, 238, 0.25); }
 
+/* ───── Product badges / reviews ───── */
+.thumb-badges {
+  position: absolute; top: 8px; left: 8px; z-index: 3;
+  display: flex; flex-wrap: wrap; gap: 5px; max-width: calc(100% - 56px);
+}
+.new-badge, .stock-badge {
+  display: inline-flex; align-items: center;
+  font-size: 10.5px; font-weight: 800; line-height: 1.2;
+  padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  background: #fff; box-shadow: 0 2px 8px rgba(43, 108, 200, 0.16);
+}
+.new-badge { background: #22c55e; color: #fff; }
+.stock-badge.in { color: #1f8a5b; background: #effbf5; }
+.stock-badge.low { color: #b07a00; background: #fff6d9; }
+.stock-badge.out { color: #c2405a; background: #ffe9ee; }
+
+.review-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.review-card {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 16px; padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.review-head { display: flex; align-items: center; gap: 10px; }
+.review-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.review-avatar.fallback {
+  display: grid; place-items: center; font-size: 13px; font-weight: 800;
+  color: var(--accent-deep); background: #dcebff;
+}
+.review-author { font-size: 13.5px; font-weight: 800; color: var(--text); }
+.review-text {
+  margin: 0; font-size: 13px; line-height: 1.6; color: #3d5a85;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+}
+
 /* ───── Misc ───── */
 .muted { color: var(--muted); font-size: 13px; }
 .error { color: #c2405a; font-size: 13px; background: #fff0f3; border: 1px solid #ffd3dc; padding: 10px 13px; border-radius: 12px; margin: 10px 0 0; font-weight: 600; }

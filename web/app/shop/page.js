@@ -5,6 +5,7 @@ import Link from "next/link";
 import BannerView from "../banner-view";
 import { addToCart } from "@/lib/cart";
 import { toggleWishlist, readWishlist } from "@/lib/wishlist";
+import { stockInfo } from "@/lib/product-badges";
 
 function fallbackLabel(kind) {
   return kind || "สินค้า";
@@ -36,6 +37,8 @@ export default function ShopPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [wishIds, setWishIds] = useState(new Set());
+  const [reviews, setReviews] = useState([]);
+  const [featured, setFeatured] = useState([]);
 
   const load = useCallback(async (f = {}) => {
     setLoading(true);
@@ -68,6 +71,20 @@ export default function ShopPage() {
     load({ collection, kind, sort, q, priceMin, priceMax });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collection, kind, sort]);
+
+  useEffect(() => {
+    fetch("/api/reviews/featured?limit=3", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setReviews(d.rows || []))
+      .catch(() => {});
+    fetch("/api/products?sort=newest", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        const list = (d.rows || []).filter((x) => x.active !== false);
+        setFeatured(list.slice(0, 4));
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const update = () => setWishIds(new Set(readWishlist().map((x) => x.id)));
@@ -193,6 +210,43 @@ export default function ShopPage() {
 
       {err && <p className="error">{err}</p>}
       {msg && <p className="ok">{msg}</p>}
+
+      {featured.length > 0 && (
+        <div className="card">
+          <div className="card-title">
+            <strong>สินค้าแนะนำ / มาใหม่</strong>
+            <span className="muted">เลือกจากสินค้าที่เพิ่งเพิ่มล่าสุด</span>
+          </div>
+          <div className="product-grid">
+            {featured.map((p) => {
+              const st = stockInfo(p.stock);
+              return (
+                <Link key={`feat-${p.id}`} href={`/shop/${p.id}`} className="product-card">
+                  <div className="product-thumb" style={{ height: 120 }}>
+                    {(p.isNew || st) && (
+                      <div className="thumb-badges">
+                        {p.isNew && <span className="new-badge">ใหม่</span>}
+                        {st && <span className={st.cls}>{st.text}</span>}
+                      </div>
+                    )}
+                    {p.videoUrl || p.imageUrl ? (
+                      <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
+                      <span className="thumb-fallback">{fallbackLabel(p.kind)}</span>
+                    )}
+                  </div>
+                  <div className="product-body">
+                    <div className="product-name">{p.name}</div>
+                    <div className="product-price">
+                      <span className="now">{fmtBaht(p.price) || "สอบถามราคา"}</span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {isAdmin && formOpen && (
         <form className="card" onSubmit={save}>
@@ -335,6 +389,15 @@ export default function ShopPage() {
                     >
                       {wishIds.has(p.id) ? "♥" : "♡"}
                     </button>
+                    {(() => {
+                      const st = stockInfo(p.stock);
+                      return (p.isNew || st) ? (
+                        <div className="thumb-badges">
+                          {p.isNew && <span className="new-badge">ใหม่</span>}
+                          {st && <span className={st.cls}>{st.text}</span>}
+                        </div>
+                      ) : null;
+                    })()}
                     {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
                       <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : p.videoUrl || p.imageUrl ? (
@@ -346,20 +409,12 @@ export default function ShopPage() {
                   <div className="product-body">
                     <div className="product-name">
                       {p.name}
-                      {p.isNew && (
-                        <span className="badge" style={{ marginLeft: 6, background: "#22c55e", color: "#fff" }}>ใหม่</span>
-                      )}
                     </div>
                     <div className="product-meta">{p.collection || "—"}</div>
                     <div className="product-meta">
                       {p.kind || "สินค้า"}
                       {!p.active && " · ซ่อนอยู่"}
                     </div>
-                    {p.stock !== null && p.stock !== undefined && (
-                      <div className="product-meta" style={{ color: p.stock === 0 ? "#e2586e" : "var(--muted)" }}>
-                        {p.stock === 0 ? "หมด" : `พร้อมขาย ${p.stock} ชิ้น`}
-                      </div>
-                    )}
                     <Link href={`/shop/${p.id}`} className="muted" style={{ fontSize: 12 }}>
                       ดูรายละเอียด →
                     </Link>
@@ -371,12 +426,17 @@ export default function ShopPage() {
                       type="button"
                       className="btn btn-sm"
                       style={{ marginTop: 8, width: "100%" }}
+                      disabled={stockInfo(p.stock)?.canBuy === false}
                       onClick={() => {
+                        if (!p.active) {
+                          setMsg(`สินค้า "${p.name}" ยังซ่อนอยู่`);
+                          return;
+                        }
                         addToCart(p);
                         setMsg(`เพิ่ม "${p.name}" ลงตะกร้าแล้ว`);
                       }}
                     >
-                      ซื้อสินค้า
+                      {stockInfo(p.stock)?.canBuy === false ? "สินค้าหมด" : "ซื้อสินค้า"}
                     </button>
                   </div>
                   {isAdmin && (
@@ -397,6 +457,39 @@ export default function ShopPage() {
             })}
           </div>
         </>
+      )}
+
+      {!loading && rows.length > 0 && reviews.length > 0 && (
+        <div className="card" style={{ marginTop: 18 }}>
+          <div className="card-title">
+            <strong>รีวิวจากลูกค้าจริง</strong>
+            <Link className="btn btn-sm btn-ghost" href="/reviews">
+              ดูรีวิวทั้งหมด
+            </Link>
+          </div>
+          <div className="review-strip">
+            {reviews.map((rv) => (
+              <div className="review-card" key={rv.id}>
+                <div className="review-head">
+                  {rv.avatar ? (
+                    <img src={rv.avatar} alt="" className="review-avatar" />
+                  ) : (
+                    <span className="review-avatar fallback">{(rv.author || "ล").slice(0, 1).toUpperCase()}</span>
+                  )}
+                  <div>
+                    <div className="review-author">{rv.author}</div>
+                    <div className="product-meta">
+                      {rv.rating ? `ให้คะแนน ${rv.rating}/5 ดาว · ` : ""}
+                      {rv.date}
+                    </div>
+                  </div>
+                </div>
+                {rv.productName && <div className="product-meta">สินค้า: {rv.productName}</div>}
+                <p className="review-text">{rv.content}</p>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {!isAdmin && !loading && rows.length > 0 && (

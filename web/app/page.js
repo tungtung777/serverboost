@@ -6,6 +6,8 @@ import { count, desc, eq, ne, sql, and, or, ilike } from "drizzle-orm";
 import { getAuth } from "@/lib/auth";
 import { getDb } from "@/db";
 import { jobs, orders as ordersTable, products, user as userTable } from "@/db/schema";
+import { getFeaturedReviews } from "@/lib/featured-reviews";
+import { stockInfo, isNewProduct } from "@/lib/product-badges";
 
 export const dynamic = "force-dynamic";
 
@@ -57,12 +59,15 @@ export default async function HomePage() {
       .filter((o) => !BAD_STATUS.includes(String(o.status)))
       .reduce((a, o) => a + (Number(o.amount) || 0), 0);
 
-    const newProducts = await db
-      .select()
-      .from(products)
-      .where(eq(products.active, true))
-      .orderBy(sql`${products.id}::bigint desc`)
-      .limit(12);
+    const [newProducts, featuredReviews] = await Promise.all([
+      db
+        .select()
+        .from(products)
+        .where(eq(products.active, true))
+        .orderBy(sql`${products.id}::bigint desc`)
+        .limit(12),
+      getFeaturedReviews(3),
+    ]);
 
     return (
       <>
@@ -110,7 +115,7 @@ export default async function HomePage() {
 
         <div className="card">
           <div className="card-title">
-            <strong>สินค้าแนะนำ</strong>
+            <strong>สินค้าแนะนำ / มาใหม่</strong>
             <Link className="btn btn-sm btn-ghost" href="/shop">
               ดูทั้งหมด
             </Link>
@@ -119,33 +124,73 @@ export default async function HomePage() {
             <div className="empty">ยังไม่มีสินค้า</div>
           ) : (
             <div className="product-grid">
-              {newProducts.map((p) => (
-                <Link key={p.id} href={`/shop/${p.id}`} className="product-card">
-                  <div className="product-thumb" style={{ height: 140 }}>
-                    {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
-                      <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : p.videoUrl || p.imageUrl ? (
-                      <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : (
-                      <span className="thumb-fallback">สินค้า</span>
-                    )}
-                  </div>
-                  <div className="product-body">
-                    <div className="product-name">{p.name}</div>
-                    <div className="product-meta">{p.collection || "—"}</div>
-                    {p.stock !== null && p.stock !== undefined && (
-                      <div className="product-meta" style={{ color: p.stock === 0 ? "var(--bad)" : "var(--muted)" }}>
-                        {p.stock === 0 ? "หมด" : `พร้อมขาย ${p.stock} ชิ้น`}
-                      </div>
-                    )}
-                    <div className="product-price">
-                      <span className="now">{p.price ? `${Number(p.price).toLocaleString("th-TH")} ฿` : "สอบถามราคา"}</span>
+              {newProducts.map((p) => {
+                const st = stockInfo(p.stock);
+                const fresh = isNewProduct(p.id);
+                return (
+                  <Link key={p.id} href={`/shop/${p.id}`} className="product-card">
+                    <div className="product-thumb" style={{ height: 140 }}>
+                      {(fresh || st) && (
+                        <div className="thumb-badges">
+                          {fresh && <span className="new-badge">ใหม่</span>}
+                          {st && <span className={st.cls}>{st.text}</span>}
+                        </div>
+                      )}
+                      {p.videoUrl && /\.(mp4|webm|mov|ogg)(\?|$)/i.test(p.videoUrl) ? (
+                        <video src={p.videoUrl} autoPlay muted loop playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : p.videoUrl || p.imageUrl ? (
+                        <img src={p.videoUrl || p.imageUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        <span className="thumb-fallback">สินค้า</span>
+                      )}
                     </div>
-                    <span className="btn btn-sm" style={{ marginTop: 8, width: "100%", pointerEvents: "none" }}>
-                      ซื้อสินค้า
-                    </span>
+                    <div className="product-body">
+                      <div className="product-name">{p.name}</div>
+                      <div className="product-meta">{p.collection || "—"}</div>
+                      <div className="product-price">
+                        <span className="now">{p.price ? `${Number(p.price).toLocaleString("th-TH")} ฿` : "สอบถามราคา"}</span>
+                      </div>
+                      <span className="btn btn-sm" style={{ marginTop: 8, width: "100%", pointerEvents: "none" }}>
+                        {st && !st.canBuy ? "สินค้าหมด" : "ซื้อสินค้า"}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-title">
+            <strong>รีวิวจากลูกค้าจริง</strong>
+            <Link className="btn btn-sm btn-ghost" href="/reviews">
+              ดูรีวิวทั้งหมด
+            </Link>
+          </div>
+          {!featuredReviews.length ? (
+            <div className="empty">ยังไม่มีรีวิว</div>
+          ) : (
+            <div className="review-strip">
+              {featuredReviews.map((rv) => (
+                <div className="review-card" key={rv.id}>
+                  <div className="review-head">
+                    {rv.avatar ? (
+                      <img src={rv.avatar} alt="" className="review-avatar" />
+                    ) : (
+                      <span className="review-avatar fallback">{(rv.author || "ล").slice(0, 1).toUpperCase()}</span>
+                    )}
+                    <div>
+                      <div className="review-author">{rv.author}</div>
+                      <div className="product-meta">
+                        {rv.rating ? `ให้คะแนน ${rv.rating}/5 ดาว · ` : ""}
+                        {rv.date}
+                      </div>
+                    </div>
                   </div>
-                </Link>
+                  {rv.productName && <div className="product-meta">สินค้า: {rv.productName}</div>}
+                  <p className="review-text">{rv.content}</p>
+                </div>
               ))}
             </div>
           )}
