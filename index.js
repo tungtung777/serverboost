@@ -2991,6 +2991,11 @@ async function handleSlash(interaction) {
         // ── /checkshop → ดึงข้อมูลร้าน Discord Shop ตอนนี้เลย ──
         if (name === 'checkshop') {
             const res = await shopWatcher.check();
+            // ข้อมูลร้านเปลี่ยน → ซิงก์สินค้า/รูป/วิดีโอขึ้นเว็บทันที
+            if (res.ok && res.changed) {
+                try { await dataSync.pushCatalog(); }
+                catch (e) { console.error('[data-sync] ซิงก์สินค้าหลัง checkshop ไม่สำเร็จ:', e.message); }
+            }
             return reply(res.message);
         }
 

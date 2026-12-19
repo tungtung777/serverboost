@@ -59,6 +59,10 @@ function toItem(prod, col) {
         item.asset = meta.item.asset;
         item.fallbackImage = `https://cdn.discordapp.com/avatar-decoration-presets/${meta.item.asset}.png`;
     }
+    else if (type === 2 && sku0.id) {
+        // ป้ายชื่อ: Discord ไม่ส่ง URL รูปในข้อมูลร้าน แต่มีรูปนิ่งที่ predictable ตาม sku
+        item.image = `https://cdn.discordapp.com/media/v1/collectibles-shop/${sku0.id}/static`;
+    }
     return item;
 }
 

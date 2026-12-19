@@ -39,16 +39,22 @@ export async function POST(req) {
     if (productId && name) {
       const price = it?.price === null || it?.price === undefined || it?.price === "" ? null : Number(it.price);
       const priceNitro = it?.priceNitro === null || it?.priceNitro === undefined || it?.priceNitro === "" ? null : Number(it.priceNitro);
+      const kind = String(it?.kind || "").trim().slice(0, 80) || null;
+      let imageUrl = it?.imageUrl ? String(it.imageUrl).trim().slice(0, 500) : null;
+      // ป้ายชื่อ: รูปนิ่งได้จาก sku ตรง ๆ ไม่ต้องพึ่งไฟล์ itemshop ที่ค้างอยู่
+      if (!imageUrl && kind === "ป้ายชื่อ" && skuId) {
+        imageUrl = `https://cdn.discordapp.com/media/v1/collectibles-shop/${skuId}/static`;
+      }
       prodRows.push({
         id: productId,
         sku: skuId,
         name,
         collection: String(it?.collectionId || "").trim().slice(0, 200) || null,
-        kind: String(it?.kind || "").trim().slice(0, 80) || null,
+        kind,
         price: Number.isFinite(price) ? price : null,
         price_nitro: Number.isFinite(priceNitro) ? priceNitro : null,
-        image_url: it?.imageUrl ? String(it.imageUrl).slice(0, 500) : null,
-        video_url: it?.videoUrl ? String(it.videoUrl).slice(0, 500) : null,
+        image_url: imageUrl,
+        video_url: it?.videoUrl ? String(it.videoUrl).trim().slice(0, 500) : null,
       });
     }
   }
@@ -84,8 +90,8 @@ export async function POST(req) {
         kind = EXCLUDED.kind,
         price = COALESCE(EXCLUDED.price, products.price),
         price_nitro = COALESCE(EXCLUDED.price_nitro, products.price_nitro),
-        image_url = COALESCE(NULLIF(products.image_url, ''), EXCLUDED.image_url),
-        video_url = COALESCE(NULLIF(products.video_url, ''), EXCLUDED.video_url),
+        image_url = COALESCE(NULLIF(EXCLUDED.image_url, ''), products.image_url),
+        video_url = COALESCE(NULLIF(EXCLUDED.video_url, ''), products.video_url),
         updated_at = now()
     `);
     const list = res?.rows || res || [];

@@ -36,8 +36,9 @@ function collectCatalog(items) {
         const sku = str(f.sku || f.productId || '', 200);
         if (!sku) continue;
         const units = f.kind === 'Bundles' ? Math.max(1, Math.trunc(Number(f.bundle)) || 1) : 1;
-        const image = f.image || f.fallbackImage || f.imageUrl
+        let image = f.image || f.fallbackImage || f.imageUrl
             || (f.asset ? `https://cdn.discordapp.com/avatar-decoration-presets/${f.asset}.png` : null);
+        if (!image && f.kind === 'ป้ายชื่อ' && f.sku) image = `https://cdn.discordapp.com/media/v1/collectibles-shop/${f.sku}/static`;
         const video = f.video || f.videoUrl || null;
         out.set(sku, {
             skuId: sku,
