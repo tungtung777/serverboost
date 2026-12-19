@@ -433,10 +433,14 @@ export default function ShopPage() {
                       type="button"
                       className="btn btn-sm"
                       style={{ marginTop: 8, width: "100%" }}
-                      disabled={stockInfo(p.stock)?.canBuy === false}
+                      disabled={stockInfo(p.stock)?.canBuy === false || !price}
                       onClick={() => {
                         if (!p.active) {
                           setMsg(`สินค้า "${p.name}" ยังซ่อนอยู่`);
+                          return;
+                        }
+                        if (!price) {
+                          setMsg(`สินค้า "${p.name}" ยังไม่มีราคา — สอบถามแอดมิน`);
                           return;
                         }
                         addToCart(p);

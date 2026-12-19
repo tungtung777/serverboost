@@ -124,12 +124,17 @@ export default function ProductDetailPage() {
               type="button"
               className="btn"
               style={{ width: "auto", minWidth: 180 }}
+              disabled={!price}
               onClick={() => {
+                if (!price) {
+                  setMsg(`สินค้านี้ยังไม่มีราคา — สอบถามแอดมิน`);
+                  return;
+                }
                 addToCart(product);
                 setMsg(`เพิ่ม "${product.name}" ลงตะกร้าแล้ว`);
               }}
             >
-              ซื้อสินค้า
+              {price ? "ซื้อสินค้า" : "สอบถามราคา"}
             </button>
             <Link className="btn btn-ghost btn-sm" href="/cart">
               ดูตะกร้า

@@ -40,8 +40,11 @@ function numOrNull(v) {
   return Number.isFinite(n) ? n : null;
 }
 export function sellPrices(p) {
-  const main = numOrNull(p?.priceMail) ?? numOrNull(p?.price);
-  const nitro = numOrNull(p?.priceMailNitro) ?? numOrNull(p?.priceNitro);
+  // สินค้าที่ซิงก์จาก Discord (มี sku) ต้องใช้ราคาจากพาเนลเท่านั้น — ไม่มีเรท = สอบถามราคา
+  // สินค้าที่แอดมินเพิ่มเองในเว็บ (ไม่มี sku) ใช้ราคาที่กรอกในฟอร์ม
+  const synced = !!String(p?.sku || "").trim();
+  const main = numOrNull(p?.priceMail) ?? (synced ? null : numOrNull(p?.price));
+  const nitro = numOrNull(p?.priceMailNitro) ?? (synced ? null : numOrNull(p?.priceNitro));
   const gift = numOrNull(p?.priceGift);
   return { main, nitro, gift };
 }

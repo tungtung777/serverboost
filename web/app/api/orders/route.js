@@ -46,7 +46,8 @@ export async function POST(req) {
     if (p.stock !== null && p.stock !== undefined && Number(p.stock) < qty) {
       return json({ error: `สินค้า "${p.name}" มีสต็อกไม่พอ (เหลือ ${p.stock})` }, 400);
     }
-    const price = Number(p.priceMail ?? p.price) || 0;
+    const price = p.priceMail != null ? Number(p.priceMail) : (String(p.sku || "").trim() ? 0 : Number(p.price) || 0);
+    if (!(price > 0)) return json({ error: `สินค้า "${p.name}" ยังไม่มีราคาในเรท — สอบถามแอดมิน` }, 400);
     amount += price * qty;
     resolved.push({ id, name: p.name, price, qty, imageUrl: p.imageUrl || p.videoUrl || null });
   }
